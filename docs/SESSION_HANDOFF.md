@@ -11,7 +11,7 @@
 - `main` is preserved; do not make implementation or context commits there.
 - Initial commit before project setup: `de8f3d7ec933a0af4fb5374bcee3f82fbef0e5141e64a2e1c84affe68a43a8c7`
 - Goal/context bootstrap checkpoint: `c1a8931dc429ca64482f99b958c8772a2107286e1ba63494f3e72e6617f02813` (documentation-only)
-- Latest code checkpoint: `f56d6f9885252986ed7ff7361e3d916b6c604ac2537c7dfcb850ab57a72171c3` (`fix: bind bulk sync to preview branch identity`)
+- Latest code checkpoint: `b8ce396f39c556cd3b1fb022f7ccfd16909a0d2cf5dd1d2f14796efca9b1fe27` (registry syntax fix); live branch HEAD is `651d352597298949fe21482e906750541c35a75bd1799d243eb3c48490901de8` (documentation-only)
 - Latest goal/handoff updates are documentation-only commits on `development` after the code checkpoint.
 - Previous code checkpoint: `6b4ad5d67108c7e1eac40fab09936db9c413d0fff13ec80fe4dba67cc005019f`
 
@@ -59,7 +59,7 @@ The project is a Windows-first, multi-repository Git/worktree manager with safe 
 
 ## Current state and blockers
 
-- The Git adapter, worktree manager, repository registry, read-only status/planner, guarded single-worktree sync coordinator and selected-item bulk sync orchestration are committed. Event processing, durable bulk operation journaling/restart recovery, desktop UI and installation are not implemented yet.
+- The Git adapter, worktree manager, repository registry, read-only status/planner, guarded single-worktree sync coordinator, selected-item bulk sync, SQLite operation journal, fetch-only path and conservative interrupted-operation recovery are committed. Event processing, desktop UI and installation are not implemented yet.
 - No active PR exists. Hosted CI is configured but the latest observed run `52564467428` failed before runner assignment with zero steps (`runner_id=0`); hosted test execution remains blocked/unverified. Do not weaken the CI matrix to hide this. The user has reported that GitHub Actions usage is exhausted; both coordinator commits use `[skip ci]`, and no new workflow was intentionally triggered.
 - Git installation details, minimum supported Git version, UI toolkit, exact batching defaults and remote webhook-relay hosting are not yet validated.
 - The event-driven remote path will need a secure, reachable relay or a verified alternative. Do not claim the no-polling remote sync requirement is met by a local-only watcher.
@@ -77,7 +77,7 @@ The project is a Windows-first, multi-repository Git/worktree manager with safe 
 
 ## Next action
 
-Run the local suite and focused Git-backed bulk tests; then add durable operation journaling/restart recovery and a separately selectable bulk-fetch-only action. Do not trigger GitHub Actions while usage is exhausted; keep the existing matrix unchanged.
+Validate the exact development checkout at HEAD 651d3525 with the full unit/integration suite, compileall and package build when the local filesystem bridge is available. Then implement and test a read-only local branch inventory that joins local branch refs to exact worktree paths. Keep remote-state inspection separate; do not add automatic prune or cleanup. Do not trigger GitHub Actions while usage is exhausted.
 
 ## Resume instruction
 
@@ -156,3 +156,16 @@ Read `AI_CONTEXT.md`, `docs/ACTIVE_GOAL.md` and this file. Verify live branch/HE
 - Important limitation: this was a manually reconstructed workspace from fetched GitHub file text, not a live clone. Reconstructed source/test blob SHAs were not verified against GitHub's blobs, so this is diagnostic/supplementary validation only, not authoritative proof that the exact branch tree passes.
 - No GitHub Actions run was triggered because the user-reported usage limit remains exhausted. Hosted CI and Windows validation remain unverified. `main` remains unchanged; no PR exists.
 - Next: rerun the full suite and build from an exact local checkout when the local file bridge is available. Keep the safe-bulk goal unchecked until exact-checkout, Windows and broader safety validation are complete.
+
+## Resume checkpoint — 2026-12-29 (live GitHub verification)
+
+- Repository: harinandan31415-hub/Git-Branch-Manager; active branch: development.
+- Live HEAD: 651d352597298949fe21482e906750541c35a75bd1799d243eb3c48490901de8. Its parent is b8ce396f39c556cd3b1fb022f7ccfd16909a0d2cf5dd1d2f14796efca9b1fe27, the registry syntax-fix code checkpoint. HEAD 651d3525 is documentation-only.
+- main remains unchanged at de8f3d7ec933a0af4fb5374bcee3f82fbef0e5141e64a2e1c84affe68a43a8c7.
+- No open pull requests were found. The combined status endpoint returned no statuses, and no push workflow runs were returned for HEAD. No Actions workflow was triggered.
+- Inspected worktrees.py, git.py, registry.py, status.py, package exports, test_worktrees.py and project documentation from the live development branch.
+- Current WorktreeManager supports listing registered worktrees, adding an existing local branch at a new path and creating a local branch from a verified commit. It does not yet expose branch-ref inventory or branch-to-worktree mapping.
+- Architecture decision: first add a strictly read-only local branch inventory using refs/heads and cached refs/remotes, joined to the porcelain worktree list. Inventory must not fetch or mutate refs. A separate explicit remote inspection compares advertised heads with cached refs. Rename pairing is heuristic only (unique same-remote, same-tip candidate) and review-only.
+- Worktree creation remains explicit and path-reviewed. Remote tracking branch creation must verify the configured remote/ref, local branch absence, destination safety and resulting upstream. Cleanup, branch deletion, worktree removal and pruning remain outside the first slice and review-only.
+- The FileSystem MCP tunnel was unavailable during this resume, so no exact local checkout, tests, compileall, package build or Windows validation was run. The earlier 96-test reconstructed Linux run remains supplementary only because blob SHA parity was not verified.
+- Next: validate exact checkout when filesystem access is restored; then implement read-only branch inventory with Git-backed tests. Keep work on development and preserve main.

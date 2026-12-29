@@ -103,3 +103,5 @@ Run the exact `development` checkout's full test suite and package build when th
 - 2026-12-29 — Documentation-only follow-ups after the a39b893 code checkpoint update README, active goal and session handoff for the journal/fetch-only milestone. Verify the live development ref rather than assuming a context-file commit is the current HEAD.
 
 - 2026-12-29 — Fixed malformed linked-worktree grouping expressions in `RepositoryRegistry.discover` at code checkpoint `b8ce396f39c556cd3b1fb022f7ccfd16909a0d2cf5dd1d2f14796efca9b1fe27`; strengthened the linked-worktree path assertion. A reconstructed Linux harness ran 96 tests and `compileall` passed, but blob SHA parity was not verified, so exact-checkout validation remains pending.
+
+- 2026-12-29 — Resumed from GitHub and verified live HEAD 651d3525 (documentation-only parent b8ce396f); main unchanged, no open PRs or HEAD CI runs. Inspected WorktreeManager and tests, then scoped a read-only branch inventory as the first branch/worktree lifecycle slice. Local filesystem bridge unavailable; no code tests or Windows checks were run in this session.

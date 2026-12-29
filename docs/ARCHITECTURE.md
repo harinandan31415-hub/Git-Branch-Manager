@@ -103,4 +103,44 @@ These choices must be verified with focused prototypes and tests before being ma
 - Selected entries execute sequentially in preview order, regardless of UI selection order. Every entry is delegated to `SyncCoordinator.execute`, which also checks the previewed branch and upstream identity before refreshing and revalidating state under the per-repository/branch lock.
 - A failed result or unexpected per-item exception is isolated; later selected worktrees still run. Cooperative cancellation is checked between worktrees and never interrupts a running Git command.
 - The result reports attempted outcomes, success/failure counts and items not started after cancellation. No implicit selection of all branches occurs.
-- This is an in-process orchestration layer, not durable job recovery. Persistent operation journaling, restart resumption and an independently selectable bulk-fetch-only action remain future work.
+- Bulk orchestration is backed by a SQLite operation journal and has a separately selectable fetch-only path. Recovery never blindly replays an unfinished Git mutation: it waits for the matching branch lock to be released, then marks the item interrupted for manual review.
+
+
+## Branch and worktree lifecycle — next implementation slice
+
+### 1. Read-only branch inventory
+
+Add an explicit branch inventory operation to the worktree-management layer.
+
+- Enumerate local branch refs under **refs/heads/** and cached remote-tracking refs under **refs/remotes/** using Git ref metadata. Do not infer branches from folder names.
+- Preserve each branch identity as a full ref plus commit object ID. Include its configured upstream and tracking relationship when Git can establish them.
+- Treat symbolic remote HEAD refs (for example, a remote default-branch pointer) as metadata, not as selectable branch names.
+- Cross-reference local branch refs with the existing porcelain worktree list. Report whether each local branch is checked out, and the exact worktree path when it is.
+- Report detached, bare, locked and prunable worktrees without hiding them. A local branch with no worktree is an attachable candidate, not an instruction to create one.
+- Inventory is cached/local and strictly read-only: no fetch, prune, checkout, branch creation, worktree creation or deletion. A failed or incomplete Git query must return an explicit error rather than a partial inventory presented as complete.
+
+### 2. Separate remote-state inspection from cached inventory
+
+- A normal inventory reads local refs only and works offline.
+- A separately invoked remote inspection may query the configured remote's advertised heads with a non-mutating remote-ref query. Resolve the remote from configured remote names; do not accept arbitrary credential-bearing URLs from the UI.
+- Compare advertised remote heads with cached remote-tracking refs and local upstream configuration. Classify remote-only/new, cached-but-no-longer-advertised, updated and missing-upstream states for review.
+- Do not silently run fetch or prune during discovery. A later explicit refresh action may fetch a selected remote after a preview and must report exactly which tracking refs it changes.
+- A rename cannot be proven from ordinary branch names alone. At most, show a possible rename pair when one removed and one added branch on the same remote have the same tip object ID and the pairing is unique. Label it as a hypothesis requiring user review; never automatically retarget a local branch or worktree.
+
+### 3. Explicit worktree creation
+
+- Reuse the existing guarded local-branch attachment operation for a local branch without a worktree.
+- A remote-tracking branch may become a local tracking branch only through a separately reviewed create operation. Require the exact configured remote, remote branch ref, starting commit and destination path to be present in the preview.
+- Revalidate the remote-tracking ref, local branch absence, branch validity, destination parent, destination absence, path containment and duplicate checkout immediately before creation.
+- Verify the resulting branch, upstream and worktree path after Git reports success. If post-verification fails, preserve the path and Git metadata for inspection; do not attempt hidden cleanup.
+- Do not invent a destination path from a branch name until the UI has a tested, collision-safe path policy. The initial API should accept an explicit destination chosen or confirmed by the user.
+
+### 4. Cleanup remains review-only
+
+- Remote branch disappearance, suspected rename, prunable worktree metadata, missing folders and local branches without worktrees produce review records only.
+- No automatic branch deletion, worktree removal, filesystem deletion or worktree pruning is permitted.
+- The initial lifecycle slice must contain no destructive cleanup API. A future user-initiated cleanup flow would require a separate preview, exact target identity, dirty-state checks and explicit confirmation, and must never be triggered by a remote deletion event.
+
+### 5. Test contract
+
+Use temporary repositories and bare remotes to cover local/remote refs, symbolic remote HEAD, branches with slashes, multiple remotes, detached/locked/prunable worktrees, dirty worktrees, checked-out versus unattached local branches, offline inventory, new/deleted/updated remote refs, ambiguous rename candidates, path collisions and post-create verification. Assert that inventory and remote inspection do not change refs, HEAD, index or working files. Assert that all cleanup classifications are non-mutating.
