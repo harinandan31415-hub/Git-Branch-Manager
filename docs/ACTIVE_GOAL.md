@@ -55,23 +55,23 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 - [ ] Architecture and safety contract refined into an implementation-ready design.
 - [x] First Git/worktree foundation implemented and tested locally: 31 unit/integration tests passed on Python 3.13.5 + Git 2.47.3; package wheel built.
 - [x] SQLite repository registry core implemented and tested: explicit registration, persistence, linked-worktree deduplication, bounded discovery, symlink avoidance and metadata-only unregister. Total local suite at that earlier checkpoint: 45 passing tests with ResourceWarning treated as an error; package wheel rebuilt.
-- [ ] Safe bulk operations — first vertical slice implemented: durable SQLite batch/item journal, selected push/fast-forward execution, a separate fetch-only batch path and conservative interruption recovery. This criterion remains open until the new tests are executed and broader bulk safety cases are validated.
+- [ ] Safe bulk operations — first vertical slice implemented: durable SQLite batch/item journal, selected push/fast-forward execution, a separate fetch-only batch path and conservative interruption recovery. An isolated reconstructed Linux harness ran 96 tests, but the copied file blob SHAs were not verified against the branch; treat this as diagnostic evidence, not authoritative full-suite validation. The broader milestone remains open pending exact-checkout validation, Windows validation and remaining bulk coverage.
 
 ## Current Checkpoint
 
- - Repository: harinandan31415-hub/Git-Branch-Manager
- - Working branch: development; preserve main.
- - Latest code checkpoint: a39b893396823e78a226a6994851f2c7f811c618540e7a4efbe7a82c80201e51. Later commits on development are documentation-only; always verify the live branch HEAD when resuming.
- - Bulk journal and fetch-only implementation commit: 5ddaa2d148ac45864c1fde9c22b5f5971367a172a0feb254492d4015af07f661.
- - A later real-remote test commit was followed by a normal forward tree-correction commit at the current HEAD. The current branch tree was re-fetched and verified to contain the complete implementation, test suite and new integration test; branch history was not force-rewritten.
- - Implementation includes a separate SQLite operation journal, durable batch/item transitions, per-item preview snapshots, selected fetch-only refresh and lock-aware interruption recovery. An unfinished operation is never automatically replayed.
- - Added tests in tests/test_journal.py, expanded tests/test_bulk_sync.py and tests/test_sync.py, including a real bare-remote test that confirms fetch-only preserves a dirty file and leaves HEAD unchanged.
- - Validation is outstanding: the new tests, full suite, compile check and wheel build have not been executed for the current HEAD. The FileSystem MCP tunnel was unavailable in this session, so no local checkout was accessible. Do not report the newly added tests as passing.
- - GitHub Actions usage is user-reported exhausted. The new commits use [skip ci]; no new workflow was triggered. The latest historical hosted failures stopped before any job steps because no runner was assigned; they are not code-test failures.
- - main remains unchanged at de8f3d7ec933a0af4fb5374bcee3f82fbef0e5141e64a2e1c84affe68a43a8c7. No pull requests exist.
+- Repository: `harinandan31415-hub/Git-Branch-Manager`
+- Working branch: `development`; preserve `main`.
+- Latest code checkpoint: `b8ce396f39c556cd3b1fb022f7ccfd16909a0d2cf5dd1d2f14796efca9b1fe27` (`fix: correct linked-worktree discovery dictionary indexing [skip ci]`).
+- Added regression coverage in `tests/test_registry.py`: linked-worktree discovery must retain both exact worktree paths, not merely return two entries.
+- Fixed two malformed dictionary-index expressions in `RepositoryRegistry.discover`: `grouped[key]` and `grouped[key][1]` now correctly group worktrees by common Git directory. Raw GitHub source was re-fetched and the corrected expressions were verified in the committed file.
+- The new syntax regression was reproduced before the fix (`SyntaxError: unmatched ']'`).
+- Supplementary validation: a temporary Linux/Python 3.13.5 + Git 2.47.3 workspace reconstructed from fetched GitHub files ran 96 tests successfully with `ResourceWarning` treated as an error; `compileall` passed. The normal Python process also passed the spawn-based interprocess-lock test.
+- Validation caveat: this was not a live repository checkout, and the reconstructed local files' Git blob SHAs were not verified against the repository blobs. Do not treat the 96-test run as authoritative validation of the exact branch tree. Re-run from an exact checkout when local access is restored.
+- `main` remains unchanged at `de8f3d7ec933a0af4fb5374bcee3f82fbef0e5141e64a2e1c84affe68a43a8c7`; no pull requests exist.
+- GitHub Actions usage is user-reported exhausted. No new workflow was triggered; historical hosted failures stopped before job steps due runner allocation and are not test failures.
 ## Next Action
 
-Run the current local suite and focused Git-backed bulk/journal tests, including restart recovery and fetch-only dirty-worktree preservation. Use the normal Windows/Git-for-Windows environment when local filesystem access is restored. Keep GitHub Actions disabled while usage is exhausted. Fix any failures before marking the safe-bulk milestone complete; then continue with branch/worktree discovery and lifecycle management.
+Run the exact `development` checkout's full test suite and package build when the local file bridge is available. Keep Actions disabled while usage is exhausted. Then continue branch/worktree discovery and lifecycle management; leave safe bulk operations unchecked until exact-checkout and Windows safety validation are complete.
 ## Change History
 
 - 2026-12-29 — Initial project goal created from the uploaded Git Branch Manager brief. Established Python core + PowerShell Windows integration, GitHub Desktop-first operation, event-driven bidirectional synchronization and explicit safety/test requirements.
@@ -101,3 +101,5 @@ Run the current local suite and focused Git-backed bulk/journal tests, including
 - 2026-12-29 — Added the first durable bulk-operation journal and bulk-fetch-only implementation at 5ddaa2d148ac45864c1fde9c22b5f5971367a172a0feb254492d4015af07f661. Added journal, bulk orchestration and real-remote regression tests; validation remains outstanding. Current tree verified at a39b893396823e78a226a6994851f2c7f811c618540e7a4efbe7a82c80201e51. No Actions run was triggered.
 
 - 2026-12-29 — Documentation-only follow-ups after the a39b893 code checkpoint update README, active goal and session handoff for the journal/fetch-only milestone. Verify the live development ref rather than assuming a context-file commit is the current HEAD.
+
+- 2026-12-29 — Fixed malformed linked-worktree grouping expressions in `RepositoryRegistry.discover` at code checkpoint `b8ce396f39c556cd3b1fb022f7ccfd16909a0d2cf5dd1d2f14796efca9b1fe27`; strengthened the linked-worktree path assertion. A reconstructed Linux harness ran 96 tests and `compileall` passed, but blob SHA parity was not verified, so exact-checkout validation remains pending.

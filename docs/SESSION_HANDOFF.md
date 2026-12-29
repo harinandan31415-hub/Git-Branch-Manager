@@ -146,3 +146,13 @@ Read `AI_CONTEXT.md`, `docs/ACTIVE_GOAL.md` and this file. Verify live branch/HE
 - main remains unchanged; there are no open PRs.
 - Next action: run the entire suite and focused Git-backed journal/bulk tests locally, then fix any failures. Keep the Actions matrix unchanged and do not start hosted runs until usage is available.
 - Documentation-only follow-ups after checkpoint a39b893 update README, ACTIVE_GOAL.md and this handoff; source code remains at checkpoint a39b893396823e78a226a6994851f2c7f811c618540e7a4efbe7a82c80201e51. Verify the branch ref on resume.
+
+## Latest development checkpoint — 2026-12-29
+
+- Live code checkpoint: `b8ce396f39c556cd3b1fb022f7ccfd16909a0d2cf5dd1d2f14796efca9b1fe27` on `development`; preserve `main`.
+- Bug found in the raw committed registry source: the linked-worktree grouping block contained malformed expressions `grouped+key]` and `grouped+key][1]`, making the module fail to parse.
+- TDD correction: first strengthened `tests/test_registry.py` so linked-worktree discovery asserts the exact main and linked worktree paths; reproduced the syntax error; then replaced the two malformed expressions with `grouped[key]` and `grouped[key][1]`. Both corrected expressions were verified in the fetched committed source.
+- Validation in an isolated temporary Linux workspace using Python 3.13.5 and Git 2.47.3: 96 tests passed, `ResourceWarning` promoted to errors, and `compileall` passed. The spawn-based cross-process lock test failed only inside the interactive Jupyter kernel; it passed when run from a normal Python process.
+- Important limitation: this was a manually reconstructed workspace from fetched GitHub file text, not a live clone. Reconstructed source/test blob SHAs were not verified against GitHub's blobs, so this is diagnostic/supplementary validation only, not authoritative proof that the exact branch tree passes.
+- No GitHub Actions run was triggered because the user-reported usage limit remains exhausted. Hosted CI and Windows validation remain unverified. `main` remains unchanged; no PR exists.
+- Next: rerun the full suite and build from an exact local checkout when the local file bridge is available. Keep the safe-bulk goal unchecked until exact-checkout, Windows and broader safety validation are complete.
