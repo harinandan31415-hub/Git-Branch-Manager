@@ -61,7 +61,7 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 
  - Repository: harinandan31415-hub/Git-Branch-Manager
  - Working branch: development; preserve main.
- - Latest live development HEAD: a39b893396823e78a226a6994851f2c7f811c618540e7a4efbe7a82c80201e51.
+ - Latest code checkpoint: a39b893396823e78a226a6994851f2c7f811c618540e7a4efbe7a82c80201e51. Latest development HEAD is the documentation-only follow-up recorded below.
  - Bulk journal and fetch-only implementation commit: 5ddaa2d148ac45864c1fde9c22b5f5971367a172a0feb254492d4015af07f661.
  - A later real-remote test commit was followed by a normal forward tree-correction commit at the current HEAD. The current branch tree was re-fetched and verified to contain the complete implementation, test suite and new integration test; branch history was not force-rewritten.
  - Implementation includes a separate SQLite operation journal, durable batch/item transitions, per-item preview snapshots, selected fetch-only refresh and lock-aware interruption recovery. An unfinished operation is never automatically replayed.
@@ -99,3 +99,5 @@ Run the current local suite and focused Git-backed bulk/journal tests, including
 - 2026-12-29 — Tightened bulk preview binding: selected operations now pass their expected branch and upstream into `SyncCoordinator.execute`; branch/upstream changes since preview are rejected. Added regression tests for mismatched preview identities. Latest code checkpoint: `f56d6f9885252986ed7ff7361e3d916b6c604ac2537c7dfcb850ab57a72171c3`. Tests remain unexecuted in this environment.
 
 - 2026-12-29 — Added the first durable bulk-operation journal and bulk-fetch-only implementation at 5ddaa2d148ac45864c1fde9c22b5f5971367a172a0feb254492d4015af07f661. Added journal, bulk orchestration and real-remote regression tests; validation remains outstanding. Current tree verified at a39b893396823e78a226a6994851f2c7f811c618540e7a4efbe7a82c80201e51. No Actions run was triggered.
+
+- 2026-12-29 — Documentation-only checkpoint: f45ee8d3baa8e8a0b7435717875919f92f42cab67076136c2b5cc61c637a718e updates README, active goal and session handoff for the journal/fetch-only milestone; implementation code checkpoint remains a39b893396823e78a226a6994851f2c7f811c618540e7a4efbe7a82c80201e51.
