@@ -51,24 +51,28 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 - [x] Existing GitHub repository inspected; initial branch and pull-request state verified.
 - [x] Dedicated `development` branch established without changing `main`.
 - [ ] Architecture and safety contract refined into an implementation-ready design.
-- [ ] First tested Git/worktree foundation implemented.
+- [x] First Git/worktree foundation implemented and tested locally: 31 unit/integration tests passed on Python 3.13.5 + Git 2.47.3; package wheel built. Cross-platform CI was added, but hosted runners did not start.
 
 ## Current Checkpoint
 
 - Repository: `harinandan31415-hub/Git-Branch-Manager`
 - Working branch: `development`
 - Initial repository checkpoint: `de8f3d7ec933a0af4fb5374bcee3f82fbef0e5141e64a2e1c84affe68a43a8c7` (README-only starting commit).
-- Current development checkpoint: `c1a8931dc429ca64482f99b958c8772a2107286e1ba63494f3e72e6617f02813` (documentation-only goal/context bootstrap).
-- `AI_CONTEXT.md`, this goal file and `docs/SESSION_HANDOFF.md` are saved and verified on `development`; no implementation code has been committed yet.
-- `main` is preserved at the same initial commit.
-- No pull requests exist. No workflow runs or commit status checks were returned for the starting commit.
-- No implementation code or automated tests exist yet.
+- Latest code checkpoint: `6b4ad5d67108c7e1eac40fab09936db9c413d0fff13ec80fe4dba67cc005019f` (`feat: add safe Git runner and worktree foundation`).
+- Goal/context bootstrap checkpoint: `c1a8931dc429ca64482f99b958c8772a2107286e1ba63494f3e72e6617f02813`.
+- `AI_CONTEXT.md`, this goal file, `docs/ARCHITECTURE.md` and `docs/SESSION_HANDOFF.md` are maintained on `development`.
+- `main` remains unchanged at `de8f3d7ec933a0af4fb5374bcee3f82fbef0e5141e64a2e1c84affe68a43a8c7`.
+- No pull requests exist.
+- Local validation: 31 tests passed on Linux with Python 3.13.5 and Git 2.47.3; `compileall` passed and a package wheel built successfully.
+- GitHub Actions run #1 for this code SHA failed before any job steps started: all six matrix jobs had zero steps and no runner assigned (`runner_id=0`). This is a runner/startup blocker, not an observed test failure; cross-platform CI remains unverified.
 
 ## Next Action
 
-Define and implement the smallest safe, testable Git adapter and worktree-management vertical slice using isolated temporary repositories. First lock down supported Git version/capability discovery, command execution and structured errors, clean/dirty/diverged preconditions, and branch/worktree invariants; then test repository registration and worktree creation without modifying the user's real projects.
+Implement the repository registry and explicit Projects-root discovery using SQLite and isolated test repositories. Registration must identify repositories by their Git common directory, collapse linked worktrees into one repository entry, never follow symlinks during discovery, and unregister metadata without deleting any repository or worktree files. In parallel, diagnose the GitHub Actions runner-startup failure; do not weaken the test matrix.
 
 ## Change History
 
 - 2026-12-29 — Initial project goal created from the uploaded Git Branch Manager brief. Established Python core + PowerShell Windows integration, GitHub Desktop-first operation, event-driven bidirectional synchronization and explicit safety/test requirements.
 - 2026-12-29 — Verified the goal/context bootstrap on `development` at `c1a8931dc429ca64482f99b958c8772a2107286e1ba63494f3e72e6617f02813`; implementation remains the next milestone.
+
+- 2026-12-29 — Committed the first Python Git/worktree foundation at `6b4ad5d67108c7e1eac40fab09936db9c413d0fff13ec80fe4dba67cc005019f`: 31 local tests pass and the package wheel builds. Added Linux/Windows × Python 3.11–3.13 CI; first hosted run failed before steps started because no runner was assigned, so hosted validation is still blocked.
