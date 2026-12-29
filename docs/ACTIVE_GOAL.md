@@ -11,7 +11,7 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 ## Definition of Done
 
 - [ ] **Architecture and product contract:** Document and validate the component boundaries, supported Git/worktree model, per-branch automation modes, event-delivery model, security boundaries and failure behaviour before they become hard-to-change implementation assumptions.
-- [ ] **Repository onboarding:** Register existing local repositories without replacing them, discover repositories under a configured Projects root, identify duplicates and support adding/removing registrations without deleting user data.
+- [x] **Repository onboarding core:** Register existing local repositories without replacing them, explicitly discover repositories under a configured Projects root, deduplicate linked worktrees by shared Git common directory, and remove registrations without deleting any repository/worktree files. Desktop onboarding UI and health monitoring remain part of the separate desktop/status milestones.
 - [ ] **Branch/worktree management:** Discover remote/local branches; create missing worktrees; report current branch, path and tracking state; identify new, deleted and renamed remote branches; make potentially destructive cleanup review-only.
 - [ ] **Safe bulk operations:** Provide previewable fetch, status, safe update and push operations across selected/all repositories and branches, with per-branch results. Never force-push, silently overwrite uncommitted work or overwrite remote commits.
 - [ ] **Useful status and diagnostics:** Report dirty/clean state, ahead/behind counts, divergence, conflicts, stale/orphaned worktrees, missing remotes and actionable error reasons.
@@ -51,24 +51,26 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 - [x] Existing GitHub repository inspected; initial branch and pull-request state verified.
 - [x] Dedicated `development` branch established without changing `main`.
 - [ ] Architecture and safety contract refined into an implementation-ready design.
-- [x] First Git/worktree foundation implemented and tested locally: 31 unit/integration tests passed on Python 3.13.5 + Git 2.47.3; package wheel built. Cross-platform CI was added, but hosted runners did not start.
+- [x] First Git/worktree foundation implemented and tested locally: 31 unit/integration tests passed on Python 3.13.5 + Git 2.47.3; package wheel built.
+- [x] SQLite repository registry core implemented and tested: explicit registration, persistence, linked-worktree deduplication, bounded discovery, symlink avoidance and metadata-only unregister. Total local suite: 45 passing tests with ResourceWarning treated as an error; package wheel rebuilt.
 
 ## Current Checkpoint
 
 - Repository: `harinandan31415-hub/Git-Branch-Manager`
 - Working branch: `development`
 - Initial repository checkpoint: `de8f3d7ec933a0af4fb5374bcee3f82fbef0e5141e64a2e1c84affe68a43a8c7` (README-only starting commit).
-- Latest code checkpoint: `6b4ad5d67108c7e1eac40fab09936db9c413d0fff13ec80fe4dba67cc005019f` (`feat: add safe Git runner and worktree foundation`).
+- Latest code checkpoint: `39a9149151a2f729f609de0b4e2790c93764503956130c61063317989a959251` (`feat: add safe repository registration and discovery`).
+- Previous code checkpoint: `6b4ad5d67108c7e1eac40fab09936db9c413d0fff13ec80fe4dba67cc005019f` (`feat: add safe Git runner and worktree foundation`).
 - Goal/context bootstrap checkpoint: `c1a8931dc429ca64482f99b958c8772a2107286e1ba63494f3e72e6617f02813`.
 - `AI_CONTEXT.md`, this goal file, `docs/ARCHITECTURE.md` and `docs/SESSION_HANDOFF.md` are maintained on `development`.
 - `main` remains unchanged at `de8f3d7ec933a0af4fb5374bcee3f82fbef0e5141e64a2e1c84affe68a43a8c7`.
 - No pull requests exist.
-- Local validation: 31 tests passed on Linux with Python 3.13.5 and Git 2.47.3; `compileall` passed and a package wheel built successfully.
-- GitHub Actions run #1 for this code SHA failed before any job steps started: all six matrix jobs had zero steps and no runner assigned (`runner_id=0`). This is a runner/startup blocker, not an observed test failure; cross-platform CI remains unverified.
+- Local validation at code checkpoint `39a9149`: 45 tests passed on Linux with Python 3.13.5 and Git 2.47.3; tests were run with `ResourceWarning` treated as an error; `compileall` passed and package wheel `git_branch_manager-0.1.0-py3-none-any.whl` built successfully.
+- GitHub Actions for the previous code SHA failed before any job steps started: all six matrix jobs had zero steps and no runner assigned (`runner_id=0`). The latest Actions run for `39a9149` was queued when last checked; hosted execution and Windows validation remain unverified.
 
 ## Next Action
 
-Implement the repository registry and explicit Projects-root discovery using SQLite and isolated test repositories. Registration must identify repositories by their Git common directory, collapse linked worktrees into one repository entry, never follow symlinks during discovery, and unregister metadata without deleting any repository or worktree files. In parallel, diagnose the GitHub Actions runner-startup failure; do not weaken the test matrix.
+Build the next read-only repository/branch status and synchronization-preview layer: report every registered repository's worktrees, checked-out branch, dirty state, upstream, ahead/behind counts and divergence; produce a deterministic per-branch sync plan without changing branches, worktree files or remote refs. Test against disposable repositories and local bare remotes, including dirty worktrees, ahead-only, behind-only, diverged and missing-upstream cases. Continue diagnosing hosted Actions runner availability without weakening the matrix.
 
 ## Change History
 
@@ -76,3 +78,5 @@ Implement the repository registry and explicit Projects-root discovery using SQL
 - 2026-12-29 — Verified the goal/context bootstrap on `development` at `c1a8931dc429ca64482f99b958c8772a2107286e1ba63494f3e72e6617f02813`; implementation remains the next milestone.
 
 - 2026-12-29 — Committed the first Python Git/worktree foundation at `6b4ad5d67108c7e1eac40fab09936db9c413d0fff13ec80fe4dba67cc005019f`: 31 local tests pass and the package wheel builds. Added Linux/Windows × Python 3.11–3.13 CI; first hosted run failed before steps started because no runner was assigned, so hosted validation is still blocked.
+
+- 2026-12-29 — Committed the SQLite registry and bounded discovery at `39a9149151a2f729f609de0b4e2790c93764503956130c61063317989a959251`. Five changed files were fetched back and their Git blob SHAs matched the intended local content. The 45-test suite and package build passed locally. CI run `52564204385` was queued when checked.
