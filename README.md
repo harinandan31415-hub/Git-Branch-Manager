@@ -4,7 +4,13 @@ A Windows-first application for safely managing multiple repositories and branch
 
 ## Current development slice
 
-The first core slice provides a non-interactive Git process adapter and conservative worktree discovery/creation. It never invokes a shell, prompts for credentials in a terminal, resets a worktree, force-pushes, or removes user data.
+The core foundation now includes:
+
+- A non-interactive Git process adapter with argument-vector execution, timeouts, typed errors and terminal-prompt suppression.
+- Conservative worktree listing and creation, including checks for existing destinations, overlapping worktree paths, invalid branches and duplicate branch checkouts.
+- A SQLite-backed repository registry with explicit registration, bounded Projects-root discovery, linked-worktree deduplication and metadata-only unregistering.
+
+Registration and discovery do not rewrite repository contents. Discovery is user-invoked, bounded, skips symlinks and stops descending when it finds a repository. The code does not yet synchronize, commit, push, fetch automatically, or delete worktrees.
 
 ## Development
 
@@ -21,4 +27,4 @@ The package invokes Git internally. You do not need to use the Git CLI for norma
 
 ## Scope and limitations
 
-This is a core library foundation, not yet the finished desktop application or synchronization engine. Worktree creation requires an existing parent directory and never uses an existing destination path. Remote synchronization, repository registration, UI, installation and background event handling are future milestones.
+This is a core library foundation, not yet the finished desktop application or synchronization engine. Worktree creation requires an existing parent directory and never uses an existing destination path. Automatic remote/local synchronization, bulk operations, background event handling, desktop UI and Windows installation are future milestones.

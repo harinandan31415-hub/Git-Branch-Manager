@@ -24,9 +24,10 @@ The first code milestone supplies:
 
 - `GitRunner`: discovers Git, validates argument vectors, uses `shell=False`, closes stdin, disables terminal credential prompts, enforces a timeout, and returns structured output/errors.
 - `WorktreeManager`: lists worktrees; adds existing local branches; creates a new branch from a start point first resolved to a commit ID.
-- Conservative preconditions: destination must not already exist; its parent must exist; it cannot overlap any registered worktree; a branch cannot already be checked out; a create operation cannot recreate an existing branch. No automatic cleanup follows a failed operation.
+- `RepositoryRegistry`: stores explicit registrations in SQLite, deduplicates linked worktrees by their shared Git common directory, performs bounded opt-in discovery beneath a Projects root, skips symlinks, stops traversal at repository boundaries, and unregisters only database metadata.
+- Conservative preconditions: worktree destinations must not already exist; their parent must exist; destinations cannot overlap registered worktrees; a branch cannot already be checked out; a create operation cannot recreate an existing branch. Registry discovery reports inaccessible paths and limit exhaustion rather than silently claiming completeness. No automatic cleanup follows a failed worktree operation.
 
-This is a library foundation, not yet repository onboarding, bulk sync, event monitoring or a desktop application.
+This is a library foundation, not yet bulk sync, event monitoring or a desktop application. Explicit discovery is not a background scan and is never run continuously.
 
 ## Synchronization policy
 
@@ -63,7 +64,7 @@ The relay transport, hosting, secret rotation, retention, resource limits and fa
 ## Open decisions / validation required
 
 - Minimum supported Git for Windows version and GitHub Desktop version.
-- Repository registration model and safe discovery UX.
+- Repository registration UI/UX, stale registration health checks and database migration policy.
 - Database schema/migrations and crash-recovery semantics.
 - UI toolkit and app packaging/update mechanism.
 - Filesystem watcher library, overflow behaviour and exclusion defaults.

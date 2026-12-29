@@ -9,6 +9,10 @@ from .git import (
     GitUnavailableError,
 )
 from .worktrees import WorktreeAddResult, WorktreeInfo, WorktreeManager, WorktreeSafetyError
+from .registry import (
+    DiscoveredRepository, DiscoveryIssue, DiscoveryResult, RegisterResult,
+    RegistryError, RepositoryRecord, RepositoryRegistry,
+)
 
 __all__ = [
     "GitCommandError",
@@ -21,4 +25,11 @@ __all__ = [
     "WorktreeInfo",
     "WorktreeManager",
     "WorktreeSafetyError",
+    "DiscoveredRepository",
+    "DiscoveryIssue",
+    "DiscoveryResult",
+    "RegisterResult",
+    "RegistryError",
+    "RepositoryRecord",
+    "RepositoryRegistry",
 ]
