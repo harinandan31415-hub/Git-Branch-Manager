@@ -245,9 +245,9 @@ class RepositoryRegistry:
                     worktree_path, common_dir = self._inspect_worktree(current)
                     key = os.path.normcase(str(common_dir))
                     if key not in grouped:
-                        grouped+key] = (common_dir, [worktree_path])
+                        grouped[key] = (common_dir, [worktree_path])
                     elif worktree_path not in grouped[key][1]:
-                        grouped+key][1].append(worktree_path)
+                        grouped[key][1].append(worktree_path)
                 except RegistryError as exc:
                     issues.append(DiscoveryIssue(current, str(exc)))
                 # Do not traverse source files or nested repositories implicitly.
