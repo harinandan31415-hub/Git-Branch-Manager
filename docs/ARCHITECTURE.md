@@ -61,6 +61,18 @@ The relay transport, hosting, secret rotation, retention, resource limits and fa
 - Treat partial failures as inspectable states. Do not automatically delete partial directories or attempt hidden rollback that might remove user work.
 - A CI result is relevant only to the commit SHA that it tested. Windows-specific behaviour remains unverified until Windows CI and manual GitHub Desktop checks pass.
 
+## Read-only status and synchronization preview
+
+The first status/planning slice is implemented independently of synchronization execution:
+
+- `RepositoryStatusService` reads only registered repositories, enumerates each repository's Git worktrees, checks working-tree cleanliness (including untracked files), identifies the configured upstream, and obtains local ahead/behind counts.
+- Upstream comparisons use the local remote-tracking refs. Status collection does not fetch, contact GitHub, push, pull, commit, check out branches or modify files. A refresh is a separate future operation.
+- When the cached upstream is ahead and the local branch is not ahead, the service verifies that local `HEAD` is an ancestor of the upstream before marking a fast-forward candidate.
+- `SyncPlanner` emits a stable, immutable preview. Clean equal branches are `in-sync`; local-only commits are `push` candidates; verified upstream-only commits are `fast-forward` candidates. Dirty worktrees and diverged histories are paused. Detached, locked, prunable, missing-upstream and unreadable states require review; bare worktrees are skipped.
+- The preview is advisory, not authorization to mutate. A future coordinator must acquire a per-repository/branch lock and re-check the worktree, upstream and ancestry immediately before execution. It must not trust an old preview after refs or files change.
+
+The current implementation deliberately treats dirty worktrees as paused even for a push candidate. This avoids coupling a bulk push to unrelated uncommitted file changes and keeps the first planner conservative.
+
 ## Open decisions / validation required
 
 - Minimum supported Git for Windows version and GitHub Desktop version.

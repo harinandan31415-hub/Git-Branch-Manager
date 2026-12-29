@@ -11,7 +11,8 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 ## Definition of Done
 
 - [ ] **Architecture and product contract:** Document and validate the component boundaries, supported Git/worktree model, per-branch automation modes, event-delivery model, security boundaries and failure behaviour before they become hard-to-change implementation assumptions.
-- [x] **Repository onboarding core:** Register existing local repositories without replacing them, explicitly discover repositories under a configured Projects root, deduplicate linked worktrees by shared Git common directory, and remove registrations without deleting any repository/worktree files. Desktop onboarding UI and health monitoring remain part of the separate desktop/status milestones.
+- [x] **Repository onboarding core:** Register existing local repositories without replacing them, explicitly discover repositories under a configured Projects root, deduplicate linked worktrees by shared Git common directory, and remove registrations without deleting any repository/worktree files. Desktop onboarding UI and health monitoring remain part of the separate desktop milestone.
+- [x] **Read-only status and sync preview:** Enumerate registered worktrees; report dirty state, upstream and local ahead/behind counts; verify fast-forward ancestry; and create a deterministic non-mutating preview. The service uses cached refs only and does not fetch, push, pull or edit worktree state.
 - [ ] **Branch/worktree management:** Discover remote/local branches; create missing worktrees; report current branch, path and tracking state; identify new, deleted and renamed remote branches; make potentially destructive cleanup review-only.
 - [ ] **Safe bulk operations:** Provide previewable fetch, status, safe update and push operations across selected/all repositories and branches, with per-branch results. Never force-push, silently overwrite uncommitted work or overwrite remote commits.
 - [ ] **Useful status and diagnostics:** Report dirty/clean state, ahead/behind counts, divergence, conflicts, stale/orphaned worktrees, missing remotes and actionable error reasons.
@@ -59,13 +60,15 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 - Repository: `harinandan31415-hub/Git-Branch-Manager`
 - Working branch: `development`
 - Initial repository checkpoint: `de8f3d7ec933a0af4fb5374bcee3f82fbef0e5141e64a2e1c84affe68a43a8c7` (README-only starting commit).
-- Latest code checkpoint: `39a9149151a2f729f609de0b4e2790c93764503956130c61063317989a959251` (`feat: add safe repository registration and discovery`).
+- Latest code checkpoint: `20c0fb1e77872c8758bbc18cf5a8e83fb5ee0333be835f0737773a93c0d9ebff` (`feat: add read-only repository status and sync previews`; includes the status service, planner and targeted tests).
 - Previous code checkpoint: `6b4ad5d67108c7e1eac40fab09936db9c413d0fff13ec80fe4dba67cc005019f` (`feat: add safe Git runner and worktree foundation`).
 - Goal/context bootstrap checkpoint: `c1a8931dc429ca64482f99b958c8772a2107286e1ba63494f3e72e6617f02813`.
 - `AI_CONTEXT.md`, this goal file, `docs/ARCHITECTURE.md` and `docs/SESSION_HANDOFF.md` are maintained on `development`.
 - `main` remains unchanged at `de8f3d7ec933a0af4fb5374bcee3f82fbef0e5141e64a2e1c84affe68a43a8c7`.
 - No pull requests exist.
+- GitHub Actions usage is currently exhausted (user-reported). The status code commit used `[skip ci]`; no new hosted workflow run was intentionally triggered. The last observed run remains `52564467428`, which failed before steps with `runner_id=0`.
 - Local validation at code checkpoint `39a9149`: 45 tests passed on Linux with Python 3.13.5 and Git 2.47.3; tests were run with `ResourceWarning` treated as an error; `compileall` passed and package wheel `git_branch_manager-0.1.0-py3-none-any.whl` built successfully.
+- Targeted validation for the status/planning code at `${codeSha}`: 12 Git-backed integration tests passed using temporary repositories and bare remotes; `compileall` passed. The tests cover clean, local-ahead, upstream-ahead, divergent, dirty, no-upstream, detached, locked, stale-registration and offline-remote cases.
 - GitHub Actions run `52564204385` targeted the exact registry code SHA `39a9149151a2f729f609de0b4e2790c93764503956130c61063317989a959251` and completed with failure before any job steps started: all six matrix jobs had zero steps and no runner assigned (`runner_id=0`). This is not evidence of a test failure; hosted execution and Windows validation remain unverified.
 
 ## Next Action
@@ -82,3 +85,6 @@ Build the next read-only repository/branch status and synchronization-preview la
 - 2026-12-29 — Committed the SQLite registry and bounded discovery at `39a9149151a2f729f609de0b4e2790c93764503956130c61063317989a959251`. Five changed files were fetched back and their Git blob SHAs matched the intended local content. The 45-test suite and package build passed locally. CI run `52564204385` was queued when checked.
 
 - 2026-12-29 — Follow-up CI run `52564204385` for registry commit `39a9149` also failed before any steps ran; all six matrix jobs show `runner_id=0`. Recorded as a hosted-runner blocker, not a code-test result. Local validation remains 45/45 passing.
+
+
+- 2026-12-29 — Added read-only repository/worktree status and deterministic synchronization previews at code checkpoint `20c0fb1e77872c8758bbc18cf5a8e83fb5ee0333be835f0737773a93c0d9ebff`. 12 targeted Git-backed tests passed locally; the status layer only reads cached upstream refs and never fetches or mutates Git state. Hosted Actions were intentionally skipped because usage is exhausted.
