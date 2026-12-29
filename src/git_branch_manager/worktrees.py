@@ -30,6 +30,52 @@ class WorktreeAddResult:
     start_commit: str | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class LocalBranchInfo:
+    """One local branch ref and the worktree(s) currently checking it out."""
+
+    name: str
+    ref: str
+    commit: str
+    upstream: str | None
+    worktree_paths: tuple[Path, ...]
+
+    @property
+    def checked_out(self) -> bool:
+        """Whether a registered Git worktree currently checks out this branch."""
+        return bool(self.worktree_paths)
+
+
+@dataclass(frozen=True, slots=True)
+class RemoteBranchInfo:
+    """One cached remote-tracking branch; this is not a live remote query."""
+
+    remote: str
+    name: str
+    ref: str
+    commit: str
+
+
+@dataclass(frozen=True, slots=True)
+class SymbolicRemoteHead:
+    """A remote's symbolic default-branch pointer, not a selectable branch."""
+
+    remote: str
+    ref: str
+    target: str
+    commit: str
+
+
+@dataclass(frozen=True, slots=True)
+class BranchInventory:
+    """Read-only inventory of local refs, cached remote refs and worktrees."""
+
+    local_branches: tuple[LocalBranchInfo, ...]
+    remote_branches: tuple[RemoteBranchInfo, ...]
+    symbolic_remote_heads: tuple[SymbolicRemoteHead, ...]
+    worktrees: tuple[WorktreeInfo, ...]
+
+
 class WorktreeManager:
     """Manage worktrees without deleting, resetting or overwriting anything."""
 
@@ -78,6 +124,121 @@ class WorktreeManager:
                 current[key] = value
         finish()
         return records
+
+    def inventory_branches(self) -> BranchInventory:
+        """Return local and cached remote branch refs joined to current worktrees.
+
+        This operation is strictly read-only and offline: it does not fetch,
+        contact remotes, prune refs, check out branches or change worktrees.
+        Symbolic remote HEAD refs are reported separately from branch choices.
+        """
+        output = self.runner.run(
+            [
+                "for-each-ref",
+                "--format=%(refname)%00%(objectname)%00%(upstream)%00%(symref)",
+                "refs/heads",
+                "refs/remotes",
+            ],
+            cwd=self.repository,
+        ).stdout
+        configured_remotes = self.runner.run(
+            ["remote"],
+            cwd=self.repository,
+        ).stdout.splitlines()
+        remote_names = sorted(
+            {name.strip() for name in configured_remotes if name.strip()},
+            key=lambda name: (-len(name), name.casefold(), name),
+        )
+
+        worktrees = tuple(sorted(self.list(), key=lambda item: str(item.path).casefold()))
+        paths_by_branch: dict[str, list[Path]] = {}
+        for worktree in worktrees:
+            if worktree.branch is not None:
+                paths_by_branch.setdefault(worktree.branch, []).append(worktree.path)
+
+        local_branches: list[LocalBranchInfo] = []
+        remote_branches: list[RemoteBranchInfo] = []
+        symbolic_heads: list[SymbolicRemoteHead] = []
+
+        def remote_identity(ref: str) -> tuple[str, str]:
+            prefix = "refs/remotes/"
+            if not ref.startswith(prefix):
+                raise GitError(f"Unexpected remote-tracking ref: {ref!r}")
+            remainder = ref.removeprefix(prefix)
+            remote = next(
+                (name for name in remote_names if remainder.startswith(name + "/")),
+                None,
+            )
+            if remote is None:
+                # Keep stale refs visible even if their remote configuration was
+                # removed. In that case the first path segment is the best
+                # available remote identity; the full ref remains authoritative.
+                remote, separator, branch_name = remainder.partition("/")
+                if not separator or not remote or not branch_name:
+                    raise GitError(f"Could not identify remote branch name from ref: {ref!r}")
+                return remote, branch_name
+            branch_name = remainder[len(remote) + 1:]
+            if not branch_name:
+                raise GitError(f"Could not identify remote branch name from ref: {ref!r}")
+            return remote, branch_name
+
+        for line in output.splitlines():
+            if not line:
+                continue
+            fields = line.split("\x00")
+            if len(fields) != 4:
+                raise GitError("Git returned a malformed branch reference inventory")
+            ref, commit, upstream, symref = fields
+            if not ref or not commit:
+                raise GitError("Git returned a branch reference without its ref name or commit")
+
+            if ref.startswith("refs/heads/"):
+                if symref:
+                    raise GitError(f"Unexpected symbolic local branch ref: {ref!r}")
+                name = ref.removeprefix("refs/heads/")
+                local_branches.append(LocalBranchInfo(
+                    name=name,
+                    ref=ref,
+                    commit=commit,
+                    upstream=upstream or None,
+                    worktree_paths=tuple(sorted(
+                        paths_by_branch.get(name, ()),
+                        key=lambda item: str(item).casefold(),
+                    )),
+                ))
+                continue
+
+            if not ref.startswith("refs/remotes/"):
+                raise GitError(f"Git returned an out-of-scope ref: {ref!r}")
+            remote, name = remote_identity(ref)
+            if symref:
+                if not symref.startswith("refs/remotes/"):
+                    raise GitError(f"Unexpected symbolic remote HEAD target: {symref!r}")
+                symbolic_heads.append(SymbolicRemoteHead(
+                    remote=remote,
+                    ref=ref,
+                    target=symref,
+                    commit=commit,
+                ))
+            else:
+                remote_branches.append(RemoteBranchInfo(
+                    remote=remote,
+                    name=name,
+                    ref=ref,
+                    commit=commit,
+                ))
+
+        local_branches.sort(key=lambda item: (item.name.casefold(), item.name))
+        remote_branches.sort(key=lambda item: (
+            item.remote.casefold(), item.name.casefold(), item.remote, item.name
+        ))
+        symbolic_heads.sort(key=lambda item: (item.remote.casefold(), item.ref))
+        return BranchInventory(
+            local_branches=tuple(local_branches),
+            remote_branches=tuple(remote_branches),
+            symbolic_remote_heads=tuple(symbolic_heads),
+            worktrees=worktrees,
+        )
 
     def add_existing_branch(
         self,

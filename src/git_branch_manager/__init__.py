@@ -8,7 +8,7 @@ from .git import (
     GitTimeoutError,
     GitUnavailableError,
 )
-from .worktrees import WorktreeAddResult, WorktreeInfo, WorktreeManager, WorktreeSafetyError
+from .worktrees import (BranchInventory, LocalBranchInfo, RemoteBranchInfo, SymbolicRemoteHead, WorktreeAddResult, WorktreeInfo, WorktreeManager, WorktreeSafetyError)
 from .registry import (
     DiscoveredRepository, DiscoveryIssue, DiscoveryResult, RegisterResult,
     RegistryError, RepositoryRecord, RepositoryRegistry,
@@ -43,6 +43,10 @@ __all__ = [
     "GitRunner",
     "GitTimeoutError",
     "GitUnavailableError",
+    "BranchInventory",
+    "LocalBranchInfo",
+    "RemoteBranchInfo",
+    "SymbolicRemoteHead",
     "WorktreeAddResult",
     "WorktreeInfo",
     "WorktreeManager",
