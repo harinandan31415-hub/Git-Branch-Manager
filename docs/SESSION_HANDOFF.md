@@ -11,7 +11,7 @@
 - `main` is preserved; do not make implementation or context commits there.
 - Initial commit before project setup: `de8f3d7ec933a0af4fb5374bcee3f82fbef0e5141e64a2e1c84affe68a43a8c7`
 - Goal/context bootstrap checkpoint: `c1a8931dc429ca64482f99b958c8772a2107286e1ba63494f3e72e6617f02813` (documentation-only)
-- Latest code checkpoint: `b8ce396f39c556cd3b1fb022f7ccfd16909a0d2cf5dd1d2f14796efca9b1fe27` (registry syntax fix); live branch HEAD is `651d352597298949fe21482e906750541c35a75bd1799d243eb3c48490901de8` (documentation-only)
+- Latest code checkpoint: `b8ce396f39c556cd3b1fb022f7ccfd16909a0d2cf5dd1d2f14796efca9b1fe27` (registry syntax fix); live branch HEAD is `64c1e14bc93aded476b01a05092f776585f2d2dfc0b25542fdca9dbf5fc292f0` (documentation-only lifecycle design)
 - Latest goal/handoff updates are documentation-only commits on `development` after the code checkpoint.
 - Previous code checkpoint: `6b4ad5d67108c7e1eac40fab09936db9c413d0fff13ec80fe4dba67cc005019f`
 
@@ -60,9 +60,11 @@ The project is a Windows-first, multi-repository Git/worktree manager with safe 
 ## Current state and blockers
 
 - The Git adapter, worktree manager, repository registry, read-only status/planner, guarded single-worktree sync coordinator, selected-item bulk sync, SQLite operation journal, fetch-only path and conservative interrupted-operation recovery are committed. Event processing, desktop UI and installation are not implemented yet.
-- No active PR exists. Hosted CI is configured but the latest observed run `52564467428` failed before runner assignment with zero steps (`runner_id=0`); hosted test execution remains blocked/unverified. Do not weaken the CI matrix to hide this. The user has reported that GitHub Actions usage is exhausted; both coordinator commits use `[skip ci]`, and no new workflow was intentionally triggered.
+- No active PR exists. The combined status endpoint returned no statuses and no push workflow runs for the live branch HEAD. The user has reported that GitHub Actions usage is exhausted; do not trigger hosted workflows until that changes.
 - Git installation details, minimum supported Git version, UI toolkit, exact batching defaults and remote webhook-relay hosting are not yet validated.
-- The event-driven remote path will need a secure, reachable relay or a verified alternative. Do not claim the no-polling remote sync requirement is met by a local-only watcher.
+- The event-driven remote path will need a secure, reachable relay or a verified alternative. Do not claim the no-polling remote synchronization requirement is met by a local-only watcher.
+- The local FileSystem MCP tunnel was unavailable during the latest resume. Exact-checkout, current full-suite, package-build and Windows validation remain outstanding. The earlier reconstructed 96-test run is supplementary only because source/test blob parity was not verified.
+- main remains unchanged at de8f3d7ec933a0af4fb5374bcee3f82fbef0e5141e64a2e1c84affe68a43a8c7.
 
 ## Validation performed
 
@@ -77,7 +79,7 @@ The project is a Windows-first, multi-repository Git/worktree manager with safe 
 
 ## Next action
 
-Validate the exact development checkout at HEAD 651d3525 with the full unit/integration suite, compileall and package build when the local filesystem bridge is available. Then implement and test a read-only local branch inventory that joins local branch refs to exact worktree paths. Keep remote-state inspection separate; do not add automatic prune or cleanup. Do not trigger GitHub Actions while usage is exhausted.
+When the local filesystem bridge is available, validate the exact development checkout at the current HEAD with the full unit/integration suite, compileall and package build. Then implement a read-only local branch inventory that joins refs/heads to exact worktree paths and identifies unattached local branches. Keep cached inventory offline/read-only and remote-state inspection separate. Do not add branch deletion, worktree removal or prune behaviour. Keep GitHub Actions disabled while usage is exhausted.
 
 ## Resume instruction
 
@@ -169,3 +171,12 @@ Read `AI_CONTEXT.md`, `docs/ACTIVE_GOAL.md` and this file. Verify live branch/HE
 - Worktree creation remains explicit and path-reviewed. Remote tracking branch creation must verify the configured remote/ref, local branch absence, destination safety and resulting upstream. Cleanup, branch deletion, worktree removal and pruning remain outside the first slice and review-only.
 - The FileSystem MCP tunnel was unavailable during this resume, so no exact local checkout, tests, compileall, package build or Windows validation was run. The earlier 96-test reconstructed Linux run remains supplementary only because blob SHA parity was not verified.
 - Next: validate exact checkout when filesystem access is restored; then implement read-only branch inventory with Git-backed tests. Keep work on development and preserve main.
+
+
+## Latest documentation checkpoint — 2026-12-29
+
+- Live development HEAD: 64c1e14bc93aded476b01a05092f776585f2d2dfc0b25542fdca9dbf5fc292f0. This is a documentation-only commit based on 651d3525; latest code remains b8ce396f39c556cd3b1fb022f7ccfd16909a0d2cf5dd1d2f14796efca9b1fe27.
+- Added the branch/worktree lifecycle contract to docs/ARCHITECTURE.md and updated docs/ACTIVE_GOAL.md / this handoff with the correct live checkpoint.
+- First implementation slice: read-only local ref inventory joined to Git worktree metadata, with explicit unattached-branch classification. Remote inspection stays separate; rename candidates are heuristic/manual-review only; cleanup remains non-mutating.
+- No code changed and no tests were run in this documentation-only checkpoint. Local filesystem bridge unavailable; exact checkout and Windows validation remain outstanding.
+- main preserved; no open PR; no HEAD CI statuses or push runs. Actions not triggered.

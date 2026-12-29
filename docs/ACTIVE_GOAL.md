@@ -59,19 +59,22 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 
 ## Current Checkpoint
 
-- Repository: `harinandan31415-hub/Git-Branch-Manager`
-- Working branch: `development`; preserve `main`.
-- Latest code checkpoint: `b8ce396f39c556cd3b1fb022f7ccfd16909a0d2cf5dd1d2f14796efca9b1fe27` (`fix: correct linked-worktree discovery dictionary indexing [skip ci]`).
-- Added regression coverage in `tests/test_registry.py`: linked-worktree discovery must retain both exact worktree paths, not merely return two entries.
-- Fixed two malformed dictionary-index expressions in `RepositoryRegistry.discover`: `grouped[key]` and `grouped[key][1]` now correctly group worktrees by common Git directory. Raw GitHub source was re-fetched and the corrected expressions were verified in the committed file.
-- The new syntax regression was reproduced before the fix (`SyntaxError: unmatched ']'`).
-- Supplementary validation: a temporary Linux/Python 3.13.5 + Git 2.47.3 workspace reconstructed from fetched GitHub files ran 96 tests successfully with `ResourceWarning` treated as an error; `compileall` passed. The normal Python process also passed the spawn-based interprocess-lock test.
-- Validation caveat: this was not a live repository checkout, and the reconstructed local files' Git blob SHAs were not verified against the repository blobs. Do not treat the 96-test run as authoritative validation of the exact branch tree. Re-run from an exact checkout when local access is restored.
-- `main` remains unchanged at `de8f3d7ec933a0af4fb5374bcee3f82fbef0e5141e64a2e1c84affe68a43a8c7`; no pull requests exist.
-- GitHub Actions usage is user-reported exhausted. No new workflow was triggered; historical hosted failures stopped before job steps due runner allocation and are not test failures.
+- Repository: **harinandan31415-hub/Git-Branch-Manager**
+- Active branch: **development**; preserve **main**.
+- Live development HEAD: **64c1e14bc93aded476b01a05092f776585f2d2dfc0b25542fdca9dbf5fc292f0** (documentation-only lifecycle design checkpoint).
+- Parent checkpoint: **651d352597298949fe21482e906750541c35a75bd1799d243eb3c48490901de8**, itself a documentation-only follow-up to code checkpoint **b8ce396f39c556cd3b1fb022f7ccfd16909a0d2cf5dd1d2f14796efca9b1fe27**.
+- The registry fix corrected the malformed linked-worktree grouping expressions and added an exact-path regression assertion.
+- Supplementary reconstructed Linux evidence: 96 tests and compileall passed, but reconstructed files were not proven byte-identical to Git blobs. This is diagnostic only, not authoritative exact-checkout validation.
+- Live source inspection confirms WorktreeManager lists worktrees, attaches an existing local branch, and creates a new local branch from a verified commit. It does not yet inventory branch refs or map every local branch to its worktree.
+- The architecture now specifies a read-only branch inventory first, an explicit non-mutating remote-head comparison second, and reviewed worktree creation. Rename candidates remain hypotheses; deletion/cleanup is review-only.
+- GitHub reports no open PRs, no combined status checks and no push workflow runs for the preceding HEAD. No workflow was triggered during this resume.
+- **main** remains unchanged at **de8f3d7e**. The local Windows filesystem bridge is currently unavailable, so no exact-checkout test/build or Windows validation was performed in this session.
+- GitHub Actions usage is user-reported exhausted. Keep hosted workflows untriggered until the user says usage is available.
+
 ## Next Action
 
-Run the exact `development` checkout's full test suite and package build when the local file bridge is available. Keep Actions disabled while usage is exhausted. Then continue branch/worktree discovery and lifecycle management; leave safe bulk operations unchecked until exact-checkout and Windows safety validation are complete.
+When the local filesystem bridge is available, validate the exact development checkout first: verify its HEAD is **64c1e14** (or the current documentation-only descendant), run the full unit/integration suite, compileall and package build, and record the actual results. Then implement the first branch/worktree code slice: a strictly read-only local branch inventory that joins refs/heads with worktree paths and reports unattached local branches. Add Git-backed tests for symbolic refs, branch names with slashes, linked worktrees, detached/locked/prunable cases and offline operation. Keep remote inspection separate and non-mutating; do not add deletion or prune behaviour. Update this goal and the handoff after that implementation checkpoint.
+
 ## Change History
 
 - 2026-12-29 — Initial project goal created from the uploaded Git Branch Manager brief. Established Python core + PowerShell Windows integration, GitHub Desktop-first operation, event-driven bidirectional synchronization and explicit safety/test requirements.
@@ -105,3 +108,5 @@ Run the exact `development` checkout's full test suite and package build when th
 - 2026-12-29 — Fixed malformed linked-worktree grouping expressions in `RepositoryRegistry.discover` at code checkpoint `b8ce396f39c556cd3b1fb022f7ccfd16909a0d2cf5dd1d2f14796efca9b1fe27`; strengthened the linked-worktree path assertion. A reconstructed Linux harness ran 96 tests and `compileall` passed, but blob SHA parity was not verified, so exact-checkout validation remains pending.
 
 - 2026-12-29 — Resumed from GitHub and verified live HEAD 651d3525 (documentation-only parent b8ce396f); main unchanged, no open PRs or HEAD CI runs. Inspected WorktreeManager and tests, then scoped a read-only branch inventory as the first branch/worktree lifecycle slice. Local filesystem bridge unavailable; no code tests or Windows checks were run in this session.
+
+- 2026-12-29 — Added the branch/worktree lifecycle design contract and refreshed the live checkpoint to 64c1e14; code remains unchanged at b8ce396f. Exact local validation remains blocked by the unavailable filesystem bridge.
