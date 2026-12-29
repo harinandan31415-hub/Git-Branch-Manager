@@ -235,6 +235,12 @@ class SyncCoordinatorTests(unittest.TestCase):
                 process.join(2.0)
         self.assertEqual(process.exitcode, 0)
 
+    def test_plain_string_action_is_rejected_before_git_mutation(self) -> None:
+        head = git(self.repo, "rev-parse", "HEAD")
+        with self.assertRaises(ValueError):
+            self.coordinator.execute(self.repo, "push")  # type: ignore[arg-type]
+        self.assertEqual(git(self.repo, "rev-parse", "HEAD"), head)
+
     def test_invalid_expected_action_is_rejected_before_git_mutation(self) -> None:
         head = git(self.repo, "rev-parse", "HEAD")
         with self.assertRaises(ValueError):

@@ -201,7 +201,7 @@ class SyncCoordinator:
         refreshes the upstream while holding a per-branch lock and refuses to
         execute if the refreshed state no longer matches that approval.
         """
-        if expected_action not in {SyncAction.PUSH, SyncAction.FAST_FORWARD}:
+        if not isinstance(expected_action, SyncAction) or expected_action not in {SyncAction.PUSH, SyncAction.FAST_FORWARD}:
             raise ValueError("Only an explicitly previewed push or fast-forward may be executed")
         operation = SyncOperation.PUSH if expected_action is SyncAction.PUSH else SyncOperation.FAST_FORWARD
         display_path = Path(worktree_path).expanduser().absolute()
