@@ -95,6 +95,37 @@ class SyncCoordinatorTests(unittest.TestCase):
         self.assertEqual(git(self.repo, "rev-parse", "HEAD"), head)
         self.assertFalse((self.repo / "remote.txt").exists())
 
+    def test_refresh_start_callback_runs_under_branch_lock(self) -> None:
+        self.peer_commit()
+        callbacks = []
+
+        def started() -> None:
+            callbacks.append(True)
+            with self.assertRaises(SyncBusyError):
+                with self.coordinator._lock(self.record, "main"):
+                    self.fail("callback should run while branch lock is held")
+
+        result = self.coordinator.refresh_upstream(
+            self.repo,
+            expected_branch="main",
+            expected_upstream="origin/main",
+            on_started=started,
+        )
+        self.assertTrue(result.success, result.message)
+        self.assertEqual(callbacks, [True])
+
+    def test_refresh_rejects_stale_branch_before_callback(self) -> None:
+        callbacks = []
+        result = self.coordinator.refresh_upstream(
+            self.repo,
+            expected_branch="not-main",
+            expected_upstream="origin/main",
+            on_started=lambda: callbacks.append(True),
+        )
+        self.assertFalse(result.success)
+        self.assertIn("Previewed branch", result.message)
+        self.assertEqual(callbacks, [])
+
     def test_fast_forward_executes_only_after_preview_and_refresh(self) -> None:
         self.peer_commit()
         refreshed = self.coordinator.refresh_upstream(self.repo)
