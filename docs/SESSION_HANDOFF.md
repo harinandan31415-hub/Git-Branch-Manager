@@ -10,6 +10,7 @@
 - Active working branch: `development`
 - `main` is preserved; do not make implementation or context commits there.
 - Initial commit before project setup: `de8f3d7ec933a0af4fb5374bcee3f82fbef0e5141e64a2e1c84affe68a43a8c7`
+- Latest verified checkpoint: `c1a8931dc429ca64482f99b958c8772a2107286e1ba63494f3e72e6617f02813` (documentation-only)
 
 ## Product direction established
 
@@ -43,7 +44,7 @@ The project is a Windows-first, multi-repository Git/worktree manager with safe 
 - Verified `main` was the only initial branch; no pull requests existed.
 - Checked the starting commit's CI signals: no push workflow runs and no commit status checks were returned. No Actions workflow listing was available through the connector endpoint.
 - Created `development` from the initial `main` commit. No change was made to `main`.
-- Established `AI_CONTEXT.md` and this goal/handoff as the durable project context (see the resulting commit after this bootstrap is complete).
+- Established `AI_CONTEXT.md`, `docs/ACTIVE_GOAL.md` and this handoff as durable project context in documentation-only commit `c1a8931dc429ca64482f99b958c8772a2107286e1ba63494f3e72e6617f02813` on `development`.
 
 ## Current state and blockers
 
