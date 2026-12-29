@@ -16,7 +16,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from typing import Iterator
+from typing import Callable, Iterator
 
 from .git import GitCommandError, GitError, GitRunner
 from .registry import RegistryError, RepositoryRecord, RepositoryRegistry
@@ -158,37 +158,71 @@ class SyncCoordinator:
         )
         self.lock_timeout = float(lock_timeout)
 
-    def refresh_upstream(self, worktree_path: str | os.PathLike[str]) -> SyncOperationResult:
-        """Fetch exactly one configured upstream into its remote-tracking ref.
+    def refresh_upstream(
+        self,
+        worktree_path: str | os.PathLike[str],
+        *,
+        expected_branch: str | None = None,
+        expected_upstream: str | None = None,
+        on_started: Callable[[], None] | None = None,
+    ) -> SyncOperationResult:
+        """Fetch one configured upstream after rechecking the preview identity.
 
-        This operation does not change the checked-out branch, index or files.
-        It is safe on a dirty worktree, but refuses detached/locked/prunable
-        worktrees and never prunes refs or tags.
+        A fetch updates only the remote-tracking ref and is safe on a dirty
+        worktree. The callback is committed while holding the branch lock,
+        immediately before the fetch begins.
         """
+        if on_started is not None and not callable(on_started):
+            raise TypeError("on_started must be callable")
         display_path = Path(worktree_path).expanduser().absolute()
         before: WorktreeStatus | None = None
         branch: str | None = None
         try:
             record, manager, worktree = self._resolve_registered_worktree(display_path)
             branch = worktree.branch
+            if expected_branch is not None and branch != expected_branch:
+                raise SyncSafetyError(
+                    f"Previewed branch '{expected_branch}' is no longer checked out; "
+                    f"the current branch is '{branch or 'detached'}'."
+                )
             with self._lock(record, branch or f"detached:{worktree.head or 'unknown'}"):
-                self._assert_refreshable(worktree)
-                before = self.status_service._inspect_worktree(worktree)
-                remote, remote_ref, upstream_ref = self._upstream_refs(manager.repository, worktree)
+                current = self._current_worktree(manager, worktree.path)
+                self._assert_same_branch(worktree, current)
+                self._assert_refreshable(current)
+                before = self.status_service._inspect_worktree(current)
+                if before.error:
+                    raise SyncSafetyError(
+                        f"Could not establish a safe worktree status before fetch: {before.error}"
+                    )
+                if expected_upstream is not None and before.upstream != expected_upstream:
+                    raise SyncSafetyError(
+                        f"Previewed upstream '{expected_upstream}' changed to "
+                        f"'{before.upstream or 'none'}'; rebuild the preview before fetching."
+                    )
+                remote, remote_ref, upstream_ref = self._upstream_refs(manager.repository, current)
+                if on_started is not None:
+                    on_started()
                 self._fetch_upstream(manager.repository, remote, remote_ref, upstream_ref)
                 current = self._current_worktree(manager, worktree.path)
                 self._assert_same_branch(worktree, current)
                 if self._upstream_refs(manager.repository, current) != (remote, remote_ref, upstream_ref):
                     raise SyncSafetyError("The branch upstream changed during refresh; inspect it and retry")
                 after = self.status_service._inspect_worktree(current)
+                if expected_upstream is not None and after.upstream != expected_upstream:
+                    raise SyncSafetyError("The configured upstream changed during fetch; rebuild the preview.")
                 if after.error:
-                    return self._result(SyncOperation.REFRESH_UPSTREAM, False, current.path, branch,
-                                        before, after, f"Fetched the upstream, but could not inspect the result: {after.error}")
-                return self._result(SyncOperation.REFRESH_UPSTREAM, True, current.path, branch,
-                                    before, after, "Fetched the configured upstream tracking ref; the worktree was not changed.")
+                    return self._result(
+                        SyncOperation.REFRESH_UPSTREAM, False, current.path, branch,
+                        before, after, f"Fetched upstream, but result inspection failed: {after.error}",
+                    )
+                return self._result(
+                    SyncOperation.REFRESH_UPSTREAM, True, current.path, branch,
+                    before, after, "Fetched the configured upstream tracking ref; the worktree was not changed.",
+                )
         except (GitError, RegistryError, OSError, SyncBusyError, SyncSafetyError) as exc:
-            return self._result(SyncOperation.REFRESH_UPSTREAM, False, display_path, branch,
-                                before, None, str(exc))
+            return self._result(
+                SyncOperation.REFRESH_UPSTREAM, False, display_path, branch, before, None, str(exc)
+            )
 
     def execute(
         self,
@@ -197,6 +231,7 @@ class SyncCoordinator:
         *,
         expected_branch: str | None = None,
         expected_upstream: str | None = None,
+        on_started: Callable[[], None] | None = None,
     ) -> SyncOperationResult:
         """Refresh, re-plan and execute one approved action if it is still safe.
 
@@ -207,6 +242,8 @@ class SyncCoordinator:
         """
         if not isinstance(expected_action, SyncAction) or expected_action not in {SyncAction.PUSH, SyncAction.FAST_FORWARD}:
             raise ValueError("Only an explicitly previewed push or fast-forward may be executed")
+        if on_started is not None and not callable(on_started):
+            raise TypeError("on_started must be callable")
         operation = SyncOperation.PUSH if expected_action is SyncAction.PUSH else SyncOperation.FAST_FORWARD
         display_path = Path(worktree_path).expanduser().absolute()
         before: WorktreeStatus | None = None
@@ -233,7 +270,9 @@ class SyncCoordinator:
                 remote, remote_ref, upstream_ref = self._upstream_refs(manager.repository, worktree)
                 self._assert_same_branch(worktree, self._current_worktree(manager, worktree.path))
 
-                # Refresh only the branch's configured upstream tracking ref.
+                # Journal RUNNING while holding the lock, before Git can mutate refs.
+                if on_started is not None:
+                    on_started()
                 self._fetch_upstream(manager.repository, remote, remote_ref, upstream_ref)
 
                 current = self._current_worktree(manager, worktree.path)
