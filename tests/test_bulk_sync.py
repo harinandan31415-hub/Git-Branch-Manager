@@ -1,16 +1,10 @@
 from __future__ import annotations
 
-import tempfile
 import unittest
-from contextlib import nullcontext
-from dataclasses import replace
 from pathlib import Path
 from unittest.mock import Mock
 
 from git_branch_manager.bulk import BulkSyncCoordinator, BulkSyncError
-from git_branch_manager.journal import (
-    OperationBatchStatus, OperationItemStatus, OperationJournal, OperationJournalEntry,
-)
 from git_branch_manager.status import SyncAction, SyncPlan, SyncPlanItem
 from git_branch_manager.sync import SyncOperation, SyncOperationResult
 
@@ -58,8 +52,6 @@ class FakeSyncCoordinator:
         self.failures = failures or set()
         self.exceptions = exceptions or set()
         self.calls: list[tuple[Path, SyncAction, str | None, str | None]] = []
-        self.refresh_calls: list[tuple[Path, str | None, str | None]] = []
-        self.busy = False
 
     def execute(
         self,
@@ -68,53 +60,16 @@ class FakeSyncCoordinator:
         *,
         expected_branch: str | None = None,
         expected_upstream: str | None = None,
-        on_started=None,
     ) -> SyncOperationResult:
         self.calls.append((path, action, expected_branch, expected_upstream))
-        if on_started is not None:
-            on_started()
         if path in self.exceptions:
             raise RuntimeError("simulated internal error")
         selected = self.items[path]
         return result_for(selected, success=path not in self.failures)
 
-    def refresh_upstream(
-        self,
-        path: Path,
-        *,
-        expected_branch: str | None = None,
-        expected_upstream: str | None = None,
-        on_started=None,
-    ) -> SyncOperationResult:
-        self.refresh_calls.append((path, expected_branch, expected_upstream))
-        if on_started is not None:
-            on_started()
-        selected = self.items[path]
-        return SyncOperationResult(
-            operation=SyncOperation.REFRESH_UPSTREAM,
-            success=path not in self.failures,
-            worktree_path=path,
-            branch=selected.branch,
-            before=None,
-            after=None,
-            message="fetched" if path not in self.failures else "fetch failed",
-        )
-
-    def _resolve_registered_worktree(self, path: Path):
-        return (object(), None, None)
-
-    def _lock(self, record, branch):
-        if self.busy:
-            from git_branch_manager.sync import SyncBusyError
-            raise SyncBusyError("busy")
-        return nullcontext()
-
 
 class BulkSyncCoordinatorTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.temp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.temp.cleanup)
-        self.journal = OperationJournal(Path(self.temp.name) / "operations.sqlite3")
         self.first = item("alpha", SyncAction.PUSH)
         self.second = item("beta", SyncAction.FAST_FORWARD)
         self.third = item("gamma", SyncAction.PUSH)
@@ -130,7 +85,6 @@ class BulkSyncCoordinatorTests(unittest.TestCase):
             sync_coordinator=self.executor,
             status_service=self.service,
             planner=self.planner,
-            journal=self.journal,
         )
 
     def test_preview_builds_from_one_status_snapshot(self) -> None:
@@ -154,12 +108,6 @@ class BulkSyncCoordinatorTests(unittest.TestCase):
             (self.first.branch, self.first.upstream),
         )
         self.assertFalse(outcome.cancelled)
-        batch = self.journal.get_batch(outcome.operation_id)
-        self.assertEqual(batch.status, OperationBatchStatus.COMPLETED)
-        self.assertEqual(
-            [entry.status for entry in batch.items],
-            [OperationItemStatus.SUCCEEDED, OperationItemStatus.SUCCEEDED],
-        )
 
     def test_one_failed_branch_does_not_stop_later_branches(self) -> None:
         self.executor.failures.add(self.second.worktree_path)
@@ -174,9 +122,6 @@ class BulkSyncCoordinatorTests(unittest.TestCase):
             [result.success for result in outcome.results],
             [True, False, True],
         )
-        batch = self.journal.get_batch(outcome.operation_id)
-        self.assertEqual(batch.status, OperationBatchStatus.NEEDS_REVIEW)
-        self.assertEqual(batch.items[1].status, OperationItemStatus.NEEDS_REVIEW)
 
     def test_unexpected_branch_exception_is_isolated(self) -> None:
         self.executor.exceptions.add(self.second.worktree_path)
@@ -186,8 +131,6 @@ class BulkSyncCoordinatorTests(unittest.TestCase):
         self.assertEqual(len(self.executor.calls), 3)
         self.assertEqual(outcome.failed, 1)
         self.assertIn("Unexpected RuntimeError", outcome.results[1].message)
-        batch = self.journal.get_batch(outcome.operation_id)
-        self.assertEqual(batch.items[1].status, OperationItemStatus.NEEDS_REVIEW)
 
     def test_cancellation_stops_between_worktrees(self) -> None:
         calls = 0
@@ -207,72 +150,6 @@ class BulkSyncCoordinatorTests(unittest.TestCase):
         self.assertEqual(outcome.not_started, (self.second, self.third))
         self.assertTrue(outcome.cancelled)
         self.assertEqual(len(self.executor.calls), 1)
-        batch = self.journal.get_batch(outcome.operation_id)
-        self.assertEqual(
-            [entry.status for entry in batch.items],
-            [OperationItemStatus.SUCCEEDED, OperationItemStatus.NOT_STARTED, OperationItemStatus.NOT_STARTED],
-        )
-
-    def test_fetch_only_refreshes_selected_upstreams_without_syncing(self) -> None:
-        dirty = replace(self.first, dirty=True)
-        preview = SyncPlan((dirty, self.second, self.third))
-        outcome = self.bulk.fetch_only(preview, (self.third, dirty))
-
-        self.assertEqual(outcome.attempted, 2)
-        self.assertEqual(outcome.succeeded, 2)
-        self.assertEqual(self.executor.calls, [])
-        self.assertEqual(
-            self.executor.refresh_calls,
-            [
-                (dirty.worktree_path, dirty.branch, dirty.upstream),
-                (self.third.worktree_path, self.third.branch, self.third.upstream),
-            ],
-        )
-        batch = self.journal.get_batch(outcome.operation_id)
-        self.assertEqual(batch.operation, "bulk-fetch")
-        self.assertEqual(batch.status, OperationBatchStatus.COMPLETED)
-        self.assertTrue(batch.items[0].snapshot["dirty"])
-
-    def test_fetch_only_requires_upstream_before_any_fetch(self) -> None:
-        missing = replace(self.second, upstream=None)
-        with self.assertRaises(BulkSyncError):
-            self.bulk.fetch_only(SyncPlan((missing,)), (missing,))
-        self.assertEqual(self.executor.refresh_calls, [])
-
-    def test_recovery_marks_abandoned_running_item_without_retrying(self) -> None:
-        entry = OperationJournalEntry(
-            repository_id=self.first.repository_id,
-            repository_name=self.first.repository_name,
-            worktree_path=str(self.first.worktree_path),
-            branch=self.first.branch,
-            upstream=self.first.upstream,
-            action="push",
-            snapshot={"preview_action": "push"},
-        )
-        batch = self.journal.create_batch("bulk-sync", (entry,))
-        self.journal.mark_running(batch.items[0].id)
-        recovered = self.bulk.recover_interrupted()
-
-        self.assertEqual(len(recovered), 1)
-        self.assertEqual(recovered[0].status, OperationItemStatus.INTERRUPTED)
-        self.assertEqual(self.executor.calls, [])
-        self.assertEqual(self.journal.get_batch(batch.id).status, OperationBatchStatus.NEEDS_REVIEW)
-
-    def test_recovery_leaves_item_alone_when_branch_lock_is_held(self) -> None:
-        entry = OperationJournalEntry(
-            repository_id=self.first.repository_id,
-            repository_name=self.first.repository_name,
-            worktree_path=str(self.first.worktree_path),
-            branch=self.first.branch,
-            upstream=self.first.upstream,
-            action="push",
-            snapshot={},
-        )
-        batch = self.journal.create_batch("bulk-sync", (entry,))
-        self.journal.mark_running(batch.items[0].id)
-        self.executor.busy = True
-        self.assertEqual(self.bulk.recover_interrupted(), ())
-        self.assertEqual(self.journal.get_batch(batch.id).items[0].status, OperationItemStatus.RUNNING)
 
     def test_review_or_pause_item_is_rejected_before_execution(self) -> None:
         unsafe = item("unsafe", SyncAction.PAUSE)

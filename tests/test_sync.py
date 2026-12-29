@@ -85,6 +85,35 @@ class SyncCoordinatorTests(unittest.TestCase):
         status = self.status._inspect_worktree(worktree)
         return self.planner.build((RepositoryStatus(self.record, (status,)),)).items[0].action
 
+    def test_bulk_fetch_only_preserves_dirty_files_and_does_not_move_head(self) -> None:
+        from git_branch_manager.bulk import BulkSyncCoordinator
+
+        self.peer_commit()
+        marker = self.repo / "keep-me.txt"
+        marker.write_text("uncommitted work", encoding="utf-8")
+        original_head = git(self.repo, "rev-parse", "HEAD")
+
+        bulk = BulkSyncCoordinator(
+            self.registry,
+            runner=self.runner,
+            sync_coordinator=self.coordinator,
+        )
+        preview = bulk.preview()
+        selected = tuple(item for item in preview.items if item.worktree_path == self.repo)
+        self.assertEqual(len(selected), 1)
+
+        result = bulk.fetch_only(preview, selected)
+
+        self.assertTrue(result.results[0].success, result.results[0].message)
+        self.assertEqual(result.results[0].operation, SyncOperation.REFRESH_UPSTREAM)
+        self.assertEqual(git(self.repo, "rev-parse", "HEAD"), original_head)
+        self.assertEqual(marker.read_text(encoding="utf-8"), "uncommitted work")
+        self.assertFalse((self.repo / "remote.txt").exists())
+        self.assertEqual(result.results[0].after.behind, 1)
+        batch = bulk.journal.get_batch(result.operation_id)
+        self.assertEqual(batch.operation, "bulk-fetch")
+        self.assertEqual(batch.items[0].status.value, "succeeded")
+
     def test_refresh_fetches_upstream_without_changing_worktree(self) -> None:
         self.peer_commit()
         head = git(self.repo, "rev-parse", "HEAD")

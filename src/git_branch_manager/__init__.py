@@ -31,10 +31,6 @@ from .sync import (
 )
 
 from .bulk import BulkSyncCoordinator, BulkSyncError, BulkSyncResult
-from .journal import (
-    JournalItem, OperationBatch, OperationBatchStatus, OperationItemStatus,
-    OperationJournal, OperationJournalEntry, OperationJournalError,
-)
 
 __all__ = [
     "GitCommandError",
@@ -69,11 +65,4 @@ __all__ = [
     "BulkSyncCoordinator",
     "BulkSyncError",
     "BulkSyncResult",
-    "JournalItem",
-    "OperationBatch",
-    "OperationBatchStatus",
-    "OperationItemStatus",
-    "OperationJournal",
-    "OperationJournalEntry",
-    "OperationJournalError",
 ]
