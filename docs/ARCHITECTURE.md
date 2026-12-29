@@ -1,0 +1,74 @@
+# Architecture — Initial Decisions and Open Questions
+
+## Product shape
+
+Git Branch Manager is a Windows-first desktop application. Python owns application behaviour and the domain model; a thin PowerShell layer installs, configures Windows startup integration and launches the app. GitHub Desktop remains the user's primary Git UI. Git commands are invoked internally through a controlled adapter.
+
+## Core boundaries
+
+1. **Git adapter** — process discovery, non-interactive argument-vector execution, timeouts, structured results and typed errors. It does not decide whether an operation is safe for the user's repository.
+2. **Repository registry** — explicit registration and discovery under a configured Projects root; identity/deduplication; no file replacement or implicit deletion.
+3. **Worktree manager** — discover registered worktrees and create branch worktrees at verified refs/commits. It does not delete worktrees.
+4. **Synchronization coordinator** — produce an operation preview, acquire a per-repository/branch lock, check preconditions, execute the safe operation, verify the resulting Git state and record an outcome.
+5. **Local event service** — OS filesystem notifications and Git commit events; debounce and distinct-path batching; exclude Git internals and configured generated/temp paths; suppress self-generated events.
+6. **Remote event service** — receive authenticated GitHub branch/push notifications through a reachable relay; persist, deduplicate and retry deliveries; send targeted events to the local agent over an outbound connection. The relay provider/hosting model is not selected yet.
+7. **Persistence** — local SQLite is the current candidate for repository configuration, event IDs, pending jobs and activity. Store credential references, not tokens or passwords.
+8. **Desktop UI/notifications** — repository/worktree health, sync mode, operation previews, paused states, event/activity history and actionable errors.
+9. **PowerShell integration** — setup, prerequisites, startup registration, shortcuts, upgrades and uninstall only.
+
+Modules depend on domain contracts, not one another's UI or infrastructure implementations. Git execution remains behind the adapter so it can be tested with temporary repositories and later replaced or instrumented without coupling the UI to subprocess details.
+
+## First implementation slice
+
+The first code milestone supplies:
+
+- `GitRunner`: discovers Git, validates argument vectors, uses `shell=False`, closes stdin, disables terminal credential prompts, enforces a timeout, and returns structured output/errors.
+- `WorktreeManager`: lists worktrees; adds existing local branches; creates a new branch from a start point first resolved to a commit ID.
+- Conservative preconditions: destination must not already exist; its parent must exist; it cannot overlap any registered worktree; a branch cannot already be checked out; a create operation cannot recreate an existing branch. No automatic cleanup follows a failed operation.
+
+This is a library foundation, not yet repository onboarding, bulk sync, event monitoring or a desktop application.
+
+## Synchronization policy
+
+| State before remote update | Automatic policy |
+|---|---|
+| Worktree clean; remote is a descendant of local | Fast-forward only after verifying ancestry |
+| Worktree has uncommitted changes | Pause; preserve the worktree |
+| Local has unpublished commits and remote has no newer commits | Do not overwrite local history; push only through an explicit/eligible push policy |
+| Local and remote histories diverged | Pause and explain; no automatic merge/rebase/resolution |
+| Remote branch disappeared or was renamed | Mark for review; never delete the local branch/worktree/folder |
+| Another operation holds the branch lock | Queue or report busy; never run overlapping mutations |
+
+Bulk actions must expose a preview before execution and a per-branch result afterwards. Never force-push, reset, clean, discard changes or automatically delete local repository data.
+
+## Event delivery model
+
+- **Local → GitHub:** filesystem notifications record changed paths; a quiet/debounce window and distinct-path threshold batch changes. In manual-commit mode, observe completed commits and push only when policy preconditions are met. In full-auto mode, create a commit only after a configured batch is stable and safe, then push without force.
+- **GitHub → local:** GitHub push/branch events reach a public HTTPS webhook receiver/relay. The relay verifies GitHub signatures, persists delivery IDs and payload metadata, deduplicates events, retries delivery, and forwards branch-scoped notifications to the local application through an outbound persistent connection. The local app fetches the affected branch and updates it only when its worktree is clean and fast-forward-safe.
+- **Offline recovery:** relay and local queues persist pending work. On reconnect/restart, replay undelivered IDs and perform bounded reconciliation for affected repositories/branches. A watcher overflow triggers a targeted check for the impacted worktree. Normal operation does not run recursive directory scans or periodic GitHub polling.
+- **Loop prevention:** identify operations initiated by the app and suppress their resulting filesystem events; ensure remote echoes are deduplicated by delivery/commit ID.
+
+The relay transport, hosting, secret rotation, retention, resource limits and failure-mode testing remain design gates before remote event sync can be considered implemented.
+
+## Security and reliability
+
+- Never persist credentials in source control or plaintext configuration; prefer the operating-system credential manager or a narrowly scoped secure secret store.
+- Verify webhook signatures using constant-time comparison and reject malformed/oversized payloads. Do not trust payload instructions as commands.
+- Validate repository paths and Git refs at boundaries; never build shell command strings from user-controlled values.
+- Use process timeouts, non-interactive execution, structured diagnostics and redaction of credential-bearing URLs.
+- Use per-branch locks, durable queues, idempotency keys, retry limits/backoff and an operation journal.
+- Treat partial failures as inspectable states. Do not automatically delete partial directories or attempt hidden rollback that might remove user work.
+- A CI result is relevant only to the commit SHA that it tested. Windows-specific behaviour remains unverified until Windows CI and manual GitHub Desktop checks pass.
+
+## Open decisions / validation required
+
+- Minimum supported Git for Windows version and GitHub Desktop version.
+- Repository registration model and safe discovery UX.
+- Database schema/migrations and crash-recovery semantics.
+- UI toolkit and app packaging/update mechanism.
+- Filesystem watcher library, overflow behaviour and exclusion defaults.
+- GitHub webhook relay host, outbound transport, secret provisioning, privacy/retention and cost.
+- Auto-commit identity/author policy, batching defaults and branch-specific opt-in UX.
+- Windows notification/startup packaging and accessibility.
+
+These choices must be verified with focused prototypes and tests before being made hard dependencies.
