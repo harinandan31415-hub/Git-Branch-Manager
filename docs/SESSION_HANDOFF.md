@@ -131,3 +131,17 @@ Read `AI_CONTEXT.md`, `docs/ACTIVE_GOAL.md` and this file. Verify live branch/HE
 - No Actions workflow was triggered. `main` remains unchanged and no PR exists.
 - Remaining gap: bulk fetch-only operation and durable operation journal/restart recovery are not implemented; Windows and hosted CI validation remain unverified.
 - Next action: run local unit/integration tests, then design and implement crash-safe operation journaling and bounded restart reconciliation.
+
+## Current development checkpoint — 2026-12-29 (supersedes earlier next-action notes)
+
+- Repository: harinandan31415-hub/Git-Branch-Manager; active branch: development; preserve main.
+- Live HEAD: a39b893396823e78a226a6994851f2c7f811c618540e7a4efbe7a82c80201e51.
+- Implementation commit: 5ddaa2d148ac45864c1fde9c22b5f5971367a172a0feb254492d4015af07f661 adds OperationJournal in src/git_branch_manager/journal.py, integrates durable batch/item state into BulkSyncCoordinator, adds fetch_only, and adds lock-aware recover_interrupted.
+- SyncCoordinator.execute and refresh_upstream accept an on_started callback. The callback is invoked under the branch lock immediately before the first fetch; this lets the journal durably mark an item RUNNING before Git may mutate tracking refs or execute the reviewed operation.
+- Fetch-only bulk accepts selected preview items with configured upstreams, including dirty worktrees; it refreshes only the remote-tracking ref and does not push, fast-forward or edit checked-out files.
+- Recovery checks the corresponding registered worktree and per-branch lock. When the lock is still held, it leaves the item RUNNING. Once the lock is free, it marks the unfinished item INTERRUPTED / NEEDS_REVIEW. It never retries a partially completed Git operation automatically.
+- Added four journal unit tests, bulk journal/fetch/recovery orchestration tests and a real Git bare-remote integration test for fetch-only dirty-worktree preservation. The new tests have not been executed.
+- Validation blocker: the FileSystem MCP tunnel was unavailable in this session, and no project checkout was mounted in the execution container. No local test, compile or wheel command was run against the current HEAD.
+- No GitHub Actions run was triggered because the user-reported Actions usage limit is exhausted. Hosted CI and Windows validation remain unverified.
+- main remains unchanged; there are no open PRs.
+- Next action: run the entire suite and focused Git-backed journal/bulk tests locally, then fix any failures. Keep the Actions matrix unchanged and do not start hosted runs until usage is available.

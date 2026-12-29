@@ -54,31 +54,24 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 - [x] Dedicated `development` branch established without changing `main`.
 - [ ] Architecture and safety contract refined into an implementation-ready design.
 - [x] First Git/worktree foundation implemented and tested locally: 31 unit/integration tests passed on Python 3.13.5 + Git 2.47.3; package wheel built.
-- [x] SQLite repository registry core implemented and tested: explicit registration, persistence, linked-worktree deduplication, bounded discovery, symlink avoidance and metadata-only unregister. Total local suite: 45 passing tests with ResourceWarning treated as an error; package wheel rebuilt.
+- [x] SQLite repository registry core implemented and tested: explicit registration, persistence, linked-worktree deduplication, bounded discovery, symlink avoidance and metadata-only unregister. Total local suite at that earlier checkpoint: 45 passing tests with ResourceWarning treated as an error; package wheel rebuilt.
+- [ ] Safe bulk operations — first vertical slice implemented: durable SQLite batch/item journal, selected push/fast-forward execution, a separate fetch-only batch path and conservative interruption recovery. This criterion remains open until the new tests are executed and broader bulk safety cases are validated.
 
 ## Current Checkpoint
 
-- Repository: `harinandan31415-hub/Git-Branch-Manager`
-- Working branch: `development`
-- Initial repository checkpoint: `de8f3d7ec933a0af4fb5374bcee3f82fbef0e5141e64a2e1c84affe68a43a8c7` (README-only starting commit).
-- Latest code checkpoint: `f56d6f9885252986ed7ff7361e3d916b6c604ac2537c7dfcb850ab57a72171c3` (bulk sync orchestration plus preview branch/upstream identity binding). Previous code checkpoint: `70ac9ec4b9bf3024facfa9671cfb15e1b63b41935c24af77263931fac3e40739`.
-- Previous code checkpoint: `6b4ad5d67108c7e1eac40fab09936db9c413d0fff13ec80fe4dba67cc005019f` (`feat: add safe Git runner and worktree foundation`).
-- Goal/context bootstrap checkpoint: `c1a8931dc429ca64482f99b958c8772a2107286e1ba63494f3e72e6617f02813`.
-- `AI_CONTEXT.md`, this goal file, `docs/ARCHITECTURE.md` and `docs/SESSION_HANDOFF.md` are maintained on `development`.
-- `main` remains unchanged at `de8f3d7ec933a0af4fb5374bcee3f82fbef0e5141e64a2e1c84affe68a43a8c7`.
-- No pull requests exist.
-- GitHub Actions usage is currently exhausted (user-reported). Both coordinator commits used `[skip ci]`; no new hosted workflow run was intentionally triggered. The last observed run remains `52564467428`, which failed before steps with `runner_id=0`.
-- Local validation at code checkpoint `39a9149`: 45 tests passed on Linux with Python 3.13.5 and Git 2.47.3; tests were run with `ResourceWarning` treated as an error; `compileall` passed and package wheel `git_branch_manager-0.1.0-py3-none-any.whl` built successfully.
-- Targeted validation for status/planning at `20c0fb1e77872c8758bbc18cf5a8e83fb5ee0333be835f0737773a93c0d9ebff`: 12 Git-backed integration tests passed using temporary repositories and bare remotes; `compileall` passed.
-- Targeted coordinator validation: 14 Git-backed integration scenarios passed in a local compatibility harness using real temporary Git repositories and bare remotes. Coverage included explicit upstream refresh, push, fast-forward-only update, dirty-worktree preservation, stale preview rejection, divergence, remote push races, missing upstream, offline remotes and in-process/cross-process locks. `compileall` passed for the harness. The hosted matrix and Windows validation remain unverified.
-- GitHub Actions run `52564204385` targeted the exact registry code SHA `39a9149151a2f729f609de0b4e2790c93764503956130c61063317989a959251` and completed with failure before any job steps started: all six matrix jobs had zero steps and no runner assigned (`runner_id=0`). This is not evidence of a test failure; hosted execution and Windows validation remain unverified.
-
+ - Repository: harinandan31415-hub/Git-Branch-Manager
+ - Working branch: development; preserve main.
+ - Latest live development HEAD: a39b893396823e78a226a6994851f2c7f811c618540e7a4efbe7a82c80201e51.
+ - Bulk journal and fetch-only implementation commit: 5ddaa2d148ac45864c1fde9c22b5f5971367a172a0feb254492d4015af07f661.
+ - A later real-remote test commit was followed by a normal forward tree-correction commit at the current HEAD. The current branch tree was re-fetched and verified to contain the complete implementation, test suite and new integration test; branch history was not force-rewritten.
+ - Implementation includes a separate SQLite operation journal, durable batch/item transitions, per-item preview snapshots, selected fetch-only refresh and lock-aware interruption recovery. An unfinished operation is never automatically replayed.
+ - Added tests in tests/test_journal.py, expanded tests/test_bulk_sync.py and tests/test_sync.py, including a real bare-remote test that confirms fetch-only preserves a dirty file and leaves HEAD unchanged.
+ - Validation is outstanding: the new tests, full suite, compile check and wheel build have not been executed for the current HEAD. The FileSystem MCP tunnel was unavailable in this session, so no local checkout was accessible. Do not report the newly added tests as passing.
+ - GitHub Actions usage is user-reported exhausted. The new commits use [skip ci]; no new workflow was triggered. The latest historical hosted failures stopped before any job steps because no runner was assigned; they are not code-test failures.
+ - main remains unchanged at de8f3d7ec933a0af4fb5374bcee3f82fbef0e5141e64a2e1c84affe68a43a8c7. No pull requests exist.
 ## Next Action
 
-Extend the bulk synchronization vertical slice with durable operation journaling/restart recovery and a separately selectable bulk-fetch-only action. Then complete the broader safe-bulk-operations definition with end-to-end tests. Do not trigger GitHub Actions while usage is exhausted.
-
-- 2026-12-29 — Added the guarded single-worktree sync coordinator at `5429f27f38ed5565ea65e8530a0f63f8323316f2c65accd2f3ef344360e39289`, with targeted tests for upstream refresh, normal push, fast-forward-only update, dirty worktree preservation, stale previews, divergence, remote races, offline remotes and cross-process locks. Follow-up fix `70ac9ec4b9bf3024facfa9671cfb15e1b63b41935c24af77263931fac3e40739` makes action inputs strictly typed. 14 local compatibility-harness integration scenarios passed; no Actions workflow was started.
-
+Run the current local suite and focused Git-backed bulk/journal tests, including restart recovery and fetch-only dirty-worktree preservation. Use the normal Windows/Git-for-Windows environment when local filesystem access is restored. Keep GitHub Actions disabled while usage is exhausted. Fix any failures before marking the safe-bulk milestone complete; then continue with branch/worktree discovery and lifecycle management.
 ## Change History
 
 - 2026-12-29 — Initial project goal created from the uploaded Git Branch Manager brief. Established Python core + PowerShell Windows integration, GitHub Desktop-first operation, event-driven bidirectional synchronization and explicit safety/test requirements.
@@ -104,3 +97,5 @@ Extend the bulk synchronization vertical slice with durable operation journaling
 
 
 - 2026-12-29 — Tightened bulk preview binding: selected operations now pass their expected branch and upstream into `SyncCoordinator.execute`; branch/upstream changes since preview are rejected. Added regression tests for mismatched preview identities. Latest code checkpoint: `f56d6f9885252986ed7ff7361e3d916b6c604ac2537c7dfcb850ab57a72171c3`. Tests remain unexecuted in this environment.
+
+- 2026-12-29 — Added the first durable bulk-operation journal and bulk-fetch-only implementation at 5ddaa2d148ac45864c1fde9c22b5f5971367a172a0feb254492d4015af07f661. Added journal, bulk orchestration and real-remote regression tests; validation remains outstanding. Current tree verified at a39b893396823e78a226a6994851f2c7f811c618540e7a4efbe7a82c80201e51. No Actions run was triggered.
