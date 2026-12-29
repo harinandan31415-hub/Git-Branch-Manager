@@ -22,6 +22,13 @@ from .status import (
     SyncPlanner,
     WorktreeStatus,
 )
+from .sync import (
+    SyncBusyError,
+    SyncCoordinator,
+    SyncOperation,
+    SyncOperationResult,
+    SyncSafetyError,
+)
 
 __all__ = [
     "GitCommandError",
@@ -48,4 +55,9 @@ __all__ = [
     "SyncPlanItem",
     "SyncPlanner",
     "WorktreeStatus",
+    "SyncBusyError",
+    "SyncCoordinator",
+    "SyncOperation",
+    "SyncOperationResult",
+    "SyncSafetyError",
 ]

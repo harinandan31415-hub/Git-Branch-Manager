@@ -1,0 +1,246 @@
+from __future__ import annotations
+
+import multiprocessing
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from git_branch_manager.git import GitRunner
+from git_branch_manager.registry import RepositoryRegistry
+from git_branch_manager.status import RepositoryStatusService, SyncAction, SyncPlanner
+from git_branch_manager.sync import SyncCoordinator, SyncOperation, _BranchLock, SyncBusyError
+
+
+def git(cwd: Path, *args: str) -> str:
+    env = os.environ.copy()
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    p = subprocess.run(["git", *args], cwd=cwd, env=env, text=True,
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
+    return p.stdout.strip()
+
+
+def make_repo(path: Path) -> str:
+    path.mkdir(parents=True)
+    git(path, "init", "-b", "main")
+    git(path, "config", "user.name", "Test User")
+    git(path, "config", "user.email", "test@example.invalid")
+    (path / "README.md").write_text("initial\n", encoding="utf-8")
+    git(path, "add", "README.md")
+    git(path, "commit", "-m", "initial")
+    return git(path, "rev-parse", "HEAD")
+
+
+def _hold_file_lock(path: str, ready, release) -> None:
+    with _BranchLock(Path(path), timeout=5.0):
+        ready.set()
+        release.wait(5.0)
+
+
+class SyncCoordinatorTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.base = Path(self.temp.name)
+        self.repo = self.base / "Projects" / "Alpha"
+        make_repo(self.repo)
+        self.remote = self.base / "alpha-remote.git"
+        git(self.base, "init", "--bare", str(self.remote))
+        git(self.base, "--git-dir", str(self.remote), "symbolic-ref", "HEAD", "refs/heads/main")
+        git(self.repo, "remote", "add", "origin", str(self.remote))
+        git(self.repo, "push", "--set-upstream", "origin", "main")
+        self.runner = GitRunner()
+        self.registry = RepositoryRegistry(self.base / "state" / "registry.sqlite3", runner=self.runner)
+        self.record = self.registry.register(self.repo).repository
+        self.coordinator = SyncCoordinator(
+            self.registry, runner=self.runner, lock_directory=self.base / "locks", lock_timeout=0.05
+        )
+        self.status = RepositoryStatusService(self.registry, runner=self.runner)
+        self.planner = SyncPlanner()
+
+    def tearDown(self) -> None:
+        self.temp.cleanup()
+
+    def local_commit(self, name="local.txt", body="local\n") -> str:
+        (self.repo / name).write_text(body, encoding="utf-8")
+        git(self.repo, "add", name)
+        git(self.repo, "commit", "-m", "local change")
+        return git(self.repo, "rev-parse", "HEAD")
+
+    def peer_commit(self, name="remote.txt", body="remote\n") -> tuple[Path, str]:
+        peer = self.base / "peer"
+        git(self.base, "clone", str(self.remote), str(peer))
+        git(peer, "config", "user.name", "Peer")
+        git(peer, "config", "user.email", "peer@example.invalid")
+        (peer / name).write_text(body, encoding="utf-8")
+        git(peer, "add", name)
+        git(peer, "commit", "-m", "remote change")
+        git(peer, "push", "origin", "main")
+        return peer, git(peer, "rev-parse", "HEAD")
+
+    def current_action(self) -> SyncAction:
+        from git_branch_manager.status import RepositoryStatus
+        from git_branch_manager.worktrees import WorktreeManager
+        worktree = WorktreeManager(self.repo, runner=self.runner).list()[0]
+        status = self.status._inspect_worktree(worktree)
+        return self.planner.build((RepositoryStatus(self.record, (status,)),)).items[0].action
+
+    def test_refresh_fetches_upstream_without_changing_worktree(self) -> None:
+        self.peer_commit()
+        head = git(self.repo, "rev-parse", "HEAD")
+        result = self.coordinator.refresh_upstream(self.repo)
+        self.assertTrue(result.success, result.message)
+        self.assertEqual(result.operation, SyncOperation.REFRESH_UPSTREAM)
+        self.assertEqual((result.after.ahead, result.after.behind), (0, 1))
+        self.assertEqual(git(self.repo, "rev-parse", "HEAD"), head)
+        self.assertFalse((self.repo / "remote.txt").exists())
+
+    def test_fast_forward_executes_only_after_preview_and_refresh(self) -> None:
+        self.peer_commit()
+        refreshed = self.coordinator.refresh_upstream(self.repo)
+        self.assertTrue(refreshed.success, refreshed.message)
+        self.assertEqual(self.current_action(), SyncAction.FAST_FORWARD)
+        result = self.coordinator.execute(self.repo, SyncAction.FAST_FORWARD)
+        self.assertTrue(result.success, result.message)
+        self.assertEqual(result.operation, SyncOperation.FAST_FORWARD)
+        self.assertTrue((self.repo / "remote.txt").is_file())
+        self.assertEqual(git(self.repo, "rev-parse", "HEAD"), git(self.base, "--git-dir", str(self.remote), "rev-parse", "refs/heads/main"))
+        self.assertEqual(result.after.ahead, 0)
+        self.assertEqual(result.after.behind, 0)
+
+    def test_push_sends_only_reviewed_commit_and_refreshes_tracking_ref(self) -> None:
+        head = self.local_commit()
+        self.assertEqual(self.current_action(), SyncAction.PUSH)
+        result = self.coordinator.execute(self.repo, SyncAction.PUSH)
+        self.assertTrue(result.success, result.message)
+        remote_head = git(self.base, "--git-dir", str(self.remote), "rev-parse", "refs/heads/main")
+        self.assertEqual(remote_head, head)
+        self.assertEqual(result.after.ahead, 0)
+        self.assertEqual(result.after.behind, 0)
+
+    def test_dirty_worktree_blocks_sync_and_preserves_untracked_file(self) -> None:
+        self.peer_commit()
+        marker = self.repo / "keep-untracked.txt"
+        marker.write_text("preserve this", encoding="utf-8")
+        head = git(self.repo, "rev-parse", "HEAD")
+        result = self.coordinator.execute(self.repo, SyncAction.FAST_FORWARD)
+        self.assertFalse(result.success)
+        self.assertIn("Uncommitted or untracked", result.message)
+        self.assertEqual(marker.read_text(encoding="utf-8"), "preserve this")
+        self.assertEqual(git(self.repo, "rev-parse", "HEAD"), head)
+
+    def test_refresh_is_safe_with_dirty_worktree(self) -> None:
+        self.peer_commit()
+        marker = self.repo / "keep-dirty.txt"
+        marker.write_text("leave it untouched", encoding="utf-8")
+        head = git(self.repo, "rev-parse", "HEAD")
+        result = self.coordinator.refresh_upstream(self.repo)
+        self.assertTrue(result.success, result.message)
+        self.assertEqual(marker.read_text(encoding="utf-8"), "leave it untouched")
+        self.assertEqual(git(self.repo, "rev-parse", "HEAD"), head)
+        self.assertEqual((result.after.ahead, result.after.behind), (0, 1))
+
+    def test_stale_push_preview_is_rejected_after_remote_advance(self) -> None:
+        local_head = self.local_commit()
+        self.assertEqual(self.current_action(), SyncAction.PUSH)
+        _, peer_head = self.peer_commit()
+        result = self.coordinator.execute(self.repo, SyncAction.PUSH)
+        self.assertFalse(result.success)
+        self.assertIn("refreshed action is 'pause'", result.message)
+        self.assertEqual(git(self.repo, "rev-parse", "HEAD"), local_head)
+        self.assertEqual(git(self.base, "--git-dir", str(self.remote), "rev-parse", "refs/heads/main"), peer_head)
+
+    def test_divergence_never_gets_merged_or_force_pushed(self) -> None:
+        self.local_commit()
+        self.peer_commit()
+        result = self.coordinator.execute(self.repo, SyncAction.PUSH)
+        self.assertFalse(result.success)
+        self.assertIn("refreshed action is 'pause'", result.message)
+        self.assertEqual(git(self.repo, "rev-list", "--left-right", "--count", "HEAD...origin/main").split(), ["1", "1"])
+
+    def test_push_race_is_rejected_by_normal_non_force_push(self) -> None:
+        local_head = self.local_commit()
+        peer = self.base / "peer"
+        git(self.base, "clone", str(self.remote), str(peer))
+        git(peer, "config", "user.name", "Peer")
+        git(peer, "config", "user.email", "peer@example.invalid")
+        (peer / "raced.txt").write_text("raced\n", encoding="utf-8")
+        git(peer, "add", "raced.txt")
+        git(peer, "commit", "-m", "concurrent remote update")
+        raced_head = git(peer, "rev-parse", "HEAD")
+
+        class RacingRunner(GitRunner):
+            injected = False
+
+            def run(inner_self, args, *, cwd=None, check=True, timeout=None):
+                if args and args[0] == "push" and not inner_self.injected:
+                    git(peer, "push", "origin", "HEAD:refs/heads/main")
+                    inner_self.injected = True
+                return super(RacingRunner, inner_self).run(args, cwd=cwd, check=check, timeout=timeout)
+
+        racing_runner = RacingRunner()
+        coordinator = SyncCoordinator(
+            self.registry, runner=racing_runner, lock_directory=self.base / "race-locks", lock_timeout=0.05
+        )
+        result = coordinator.execute(self.repo, SyncAction.PUSH)
+        self.assertFalse(result.success)
+        self.assertEqual(git(self.repo, "rev-parse", "HEAD"), local_head)
+        self.assertEqual(git(self.base, "--git-dir", str(self.remote), "rev-parse", "refs/heads/main"), raced_head)
+        self.assertNotEqual(raced_head, local_head)
+
+    def test_unregistered_repository_cannot_be_synchronized(self) -> None:
+        other = self.base / "not-registered"
+        make_repo(other)
+        result = self.coordinator.refresh_upstream(other)
+        self.assertFalse(result.success)
+        self.assertIn("not registered", result.message)
+
+    def test_branch_without_remote_upstream_requires_manual_review(self) -> None:
+        git(self.repo, "checkout", "-b", "local-only")
+        result = self.coordinator.execute(self.repo, SyncAction.PUSH)
+        self.assertFalse(result.success)
+        self.assertIn("no configured upstream", result.message)
+
+    def test_unavailable_remote_leaves_local_branch_unchanged(self) -> None:
+        head = git(self.repo, "rev-parse", "HEAD")
+        moved = self.base / "offline-remote.git"
+        self.remote.rename(moved)
+        result = self.coordinator.refresh_upstream(self.repo)
+        self.assertFalse(result.success)
+        self.assertEqual(git(self.repo, "rev-parse", "HEAD"), head)
+
+    def test_same_branch_lock_prevents_overlapping_thread_operation(self) -> None:
+        with self.coordinator._lock(self.record, "main"):
+            result = self.coordinator.refresh_upstream(self.repo)
+        self.assertFalse(result.success)
+        self.assertIn("already running", result.message)
+
+    def test_file_lock_prevents_another_process_from_entering(self) -> None:
+        lock_path = self.base / "cross-process.lock"
+        context = multiprocessing.get_context("spawn")
+        ready = context.Event()
+        release = context.Event()
+        process = context.Process(target=_hold_file_lock, args=(str(lock_path), ready, release))
+        process.start()
+        try:
+            self.assertTrue(ready.wait(5.0), "child process did not acquire its lock")
+            with self.assertRaises(SyncBusyError):
+                with _BranchLock(lock_path, timeout=0.1):
+                    self.fail("second process unexpectedly acquired an existing lock")
+        finally:
+            release.set()
+            process.join(5.0)
+            if process.is_alive():
+                process.terminate()
+                process.join(2.0)
+        self.assertEqual(process.exitcode, 0)
+
+    def test_invalid_expected_action_is_rejected_before_git_mutation(self) -> None:
+        head = git(self.repo, "rev-parse", "HEAD")
+        with self.assertRaises(ValueError):
+            self.coordinator.execute(self.repo, SyncAction.IN_SYNC)
+        self.assertEqual(git(self.repo, "rev-parse", "HEAD"), head)
+
+
+if __name__ == "__main__":
+    unittest.main()
