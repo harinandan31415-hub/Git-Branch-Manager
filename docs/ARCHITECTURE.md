@@ -63,15 +63,24 @@ The relay transport, hosting, secret rotation, retention, resource limits and fa
 
 ## Read-only status and synchronization preview
 
-The first status/planning slice is implemented independently of synchronization execution:
-
-- `RepositoryStatusService` reads only registered repositories, enumerates each repository's Git worktrees, checks working-tree cleanliness (including untracked files), identifies the configured upstream, and obtains local ahead/behind counts.
-- Upstream comparisons use the local remote-tracking refs. Status collection does not fetch, contact GitHub, push, pull, commit, check out branches or modify files. A refresh is a separate future operation.
+- `RepositoryStatusService` reads only registered repositories, enumerates each repository's Git worktrees, checks working-tree cleanliness (including untracked files), identifies the configured upstream and obtains local ahead/behind counts.
+- Upstream comparisons use locally cached remote-tracking refs. Status collection does not fetch, contact GitHub, push, pull, commit, check out branches or modify files.
 - When the cached upstream is ahead and the local branch is not ahead, the service verifies that local `HEAD` is an ancestor of the upstream before marking a fast-forward candidate.
 - `SyncPlanner` emits a stable, immutable preview. Clean equal branches are `in-sync`; local-only commits are `push` candidates; verified upstream-only commits are `fast-forward` candidates. Dirty worktrees and diverged histories are paused. Detached, locked, prunable, missing-upstream and unreadable states require review; bare worktrees are skipped.
-- The preview is advisory, not authorization to mutate. A future coordinator must acquire a per-repository/branch lock and re-check the worktree, upstream and ancestry immediately before execution. It must not trust an old preview after refs or files change.
+- Dirty worktrees remain paused even when local commits are pushable. This conservative policy avoids coupling a push to unrelated uncommitted file changes.
 
-The current implementation deliberately treats dirty worktrees as paused even for a push candidate. This avoids coupling a bulk push to unrelated uncommitted file changes and keeps the first planner conservative.
+## Guarded single-worktree synchronization execution
+
+`SyncCoordinator` adds explicit, one-worktree operations on top of the status preview:
+
+- `refresh_upstream(path)` resolves the path to a registered worktree and fetches only its configured upstream branch into its remote-tracking ref. It does not change the checked-out branch, index or files; it is permitted on a dirty worktree, but not on detached, locked or prunable worktrees.
+- `execute(path, expected_action)` accepts only the typed `PUSH` or `FAST_FORWARD` action from a preview. It takes an in-process and cross-process lock keyed by the repository's common Git directory and branch.
+- While holding the lock it checks that the worktree is eligible and clean, refreshes the one upstream ref, rechecks the checked-out branch and upstream configuration, rebuilds the plan, and refuses execution if the action no longer matches the approved preview.
+- Push sends the exact inspected commit SHA using a normal, non-force push to the matching remote branch. A concurrent remote update is rejected by Git; differently named upstream branches require manual review.
+- Fast-forward verifies ancestry and then uses `git merge --ff-only`. It never creates a merge commit or resolves conflicts.
+- No force-push, reset, clean, stash, checkout, automatic conflict resolution or branch/worktree deletion is used. Errors are returned as per-operation outcomes.
+
+This is a single-worktree execution primitive, not yet bulk synchronization. The caller/UI must still provide a fresh preview and explicit action. Bulk operation planning, multi-repository result aggregation, persistent operation journaling and restart recovery remain future design/implementation work. The OS lock protects concurrent instances of this coordinator; it cannot prevent a person or another Git client from modifying the same files, so Git's own final safety checks remain essential.
 
 ## Open decisions / validation required
 

@@ -11,8 +11,9 @@ The core foundation now includes:
 - A SQLite-backed repository registry with explicit registration, bounded Projects-root discovery, linked-worktree deduplication and metadata-only unregistering.
 - Read-only repository/worktree status with dirty-state, upstream, ahead/behind and fast-forward-ancestry inspection.
 - A deterministic synchronization preview that labels branches in-sync, push candidates, verified fast-forward candidates, paused states, review-required states or skips.
+- A guarded single-worktree synchronization coordinator with explicit upstream refresh, normal non-force push, fast-forward-only update and per-branch cross-process locks.
 
-Registration and discovery do not rewrite repository contents. Discovery is user-invoked, bounded, skips symlinks and stops descending when it finds a repository. Status reads only locally cached upstream refs: it does not fetch, push, pull, commit, check out branches or edit worktree files. A preview is advisory and must be revalidated under a lock before any future execution layer acts on it.
+Registration and discovery do not rewrite repository contents. Discovery is user-invoked, bounded, skips symlinks and stops descending when it finds a repository. Status reads only locally cached upstream refs. Synchronization is a separate explicit operation: it refreshes only the selected branch's configured upstream, then revalidates the worktree and preview while holding a branch lock. A normal push sends the reviewed commit without force; a remote race is rejected by Git. A remote update uses fast-forward-only semantics. Dirty, diverged, detached, locked, missing-upstream and stale-preview states are refused or require review.
 
 ## Development
 
@@ -29,4 +30,4 @@ The package invokes Git internally. You do not need to use the Git CLI for norma
 
 ## Scope and limitations
 
-This is a core library foundation, not yet the finished desktop application or synchronization engine. Worktree creation requires an existing parent directory and never uses an existing destination path. Status and synchronization planning are read-only; actual fetch/fast-forward/push coordination, bulk operation execution, background event handling, desktop UI and Windows installation are future milestones.
+This is a core library foundation, not yet the finished desktop application. Worktree creation requires an existing parent directory and never uses an existing destination path. The coordinator currently operates on one registered worktree per explicit request; bulk previews/execution, operation journaling and recovery, event-driven background sync, desktop UI and Windows installation remain future milestones.

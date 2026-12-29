@@ -52,14 +52,15 @@ The project is a Windows-first, multi-repository Git/worktree manager with safe 
 - Added the Python package foundation: `GitRunner` and `WorktreeManager`, plus 31 tests in isolated temporary repositories.
 - Added `RepositoryRegistry` backed by SQLite: explicit registration, schema versioning, stable IDs, common-Git-directory deduplication, metadata-only unregistering and explicit bounded Projects-root discovery. Discovery skips symlinks, stops at repository boundaries, supports ignored directories and reports scan limits/issues.
 - Added `RepositoryStatusService` and `SyncPlanner`: registered worktree enumeration, dirty/untracked detection, upstream identification, cached ahead/behind counts, verified fast-forward ancestry and deterministic per-worktree sync previews. The service is read-only and does not fetch or mutate branch/worktree state.
+- Added `SyncCoordinator` for explicit, single-worktree refresh, normal push and fast-forward-only operations. It locks by common Git directory + branch across threads and processes, refreshes only the configured upstream, revalidates the preview and worktree state, sends the reviewed commit SHA for pushes, and refuses dirty/diverged/stale states. It never force-pushes, resets, cleans, stashes or auto-resolves conflicts.
 - Added project metadata, README, ignore/line-ending rules and a GitHub Actions matrix for Ubuntu/Windows × Python 3.11, 3.12 and 3.13.
 - Local validation at code checkpoint `39a9149`: all 45 `unittest` tests passed using Python 3.13.5 and Git 2.47.3 on Linux with `ResourceWarning` promoted to errors; `compileall` passed; the `git_branch_manager-0.1.0` wheel built successfully.
 - GitHub Actions run `52562483543` targeted code SHA `6b4ad5d...` and failed before executing steps: all six matrix jobs had empty step lists and `runner_id=0`; logs were unavailable. This is not evidence of test failures. Follow-up run `52564204385` targeted the exact registry code SHA `39a9149151a2f729f609de0b4e2790c93764503956130c61063317989a959251` and reached the same result: all six jobs completed as `failure` with `runner_id=0` and zero steps. No tests ran in hosted CI; no test failure was observed. Windows and hosted Linux validation remain unverified.
 
 ## Current state and blockers
 
-- The Git adapter, worktree manager and repository-registry core are committed; the application is still a core library foundation. Branch-status/sync planning, sync execution, event processing, desktop UI and installation are not implemented yet.
-- No active PR exists. Hosted CI is configured but the latest observed run `52564467428` failed before runner assignment with zero steps (`runner_id=0`); hosted test execution remains blocked/unverified. Do not weaken the CI matrix to hide this. The user has reported that GitHub Actions usage is exhausted; implementation commits use `[skip ci]` until hosted execution is available again.
+- The Git adapter, worktree manager, repository registry, read-only status/planner and guarded single-worktree sync coordinator are committed. Bulk sync orchestration, event processing, desktop UI and installation are not implemented yet.
+- No active PR exists. Hosted CI is configured but the latest observed run `52564467428` failed before runner assignment with zero steps (`runner_id=0`); hosted test execution remains blocked/unverified. Do not weaken the CI matrix to hide this. The user has reported that GitHub Actions usage is exhausted; both coordinator commits use `[skip ci]`, and no new workflow was intentionally triggered.
 - Git installation details, minimum supported Git version, UI toolkit, exact batching defaults and remote webhook-relay hosting are not yet validated.
 - The event-driven remote path will need a secure, reachable relay or a verified alternative. Do not claim the no-polling remote sync requirement is met by a local-only watcher.
 
@@ -69,6 +70,7 @@ The project is a Windows-first, multi-repository Git/worktree manager with safe 
 - The new `development` branch was created from the exact starting `main` SHA and `main` has remained untouched.
 - 45 local unit/integration tests passed against disposable repositories with Python 3.13.5 and Git 2.47.3 on Linux, with `ResourceWarning` treated as an error.
 - 12 targeted status/planner Git-backed integration tests passed locally against temporary repositories and bare remotes; `compileall` passed. These tests cover clean/in-sync, push preview, fast-forward preview, divergence, dirty worktrees, absent upstream, detached HEAD, locked worktrees, stale registration, cached refs while the remote is offline and deterministic ordering.
+- 14 targeted coordinator integration scenarios passed in a local compatibility harness using real temporary Git repositories and bare remotes. They cover refresh without checkout changes, normal push, fast-forward-only update, dirty preservation, stale preview rejection, divergence, remote race rejection, unregistered/missing-upstream/offline states, and thread/process locks. This is local harness evidence, not a hosted or Windows test result.
 - `python -m compileall -q src tests` passed, and a package wheel was built.
 - The five registry feature files were fetched back from GitHub; every fetched blob SHA matched the locally intended blob SHA.
 - CI workflow YAML was recognized by GitHub. Runs `52562483543` and `52564204385` were created, but all six jobs in each run terminated before steps ran with `runner_id=0`. No hosted tests were executed.
@@ -84,7 +86,17 @@ Read `AI_CONTEXT.md`, `docs/ACTIVE_GOAL.md` and this file. Verify live branch/HE
 
 ## Latest checkpoint — 2026-12-29
 
-- Code commit: `20c0fb1e77872c8758bbc18cf5a8e83fb5ee0333be835f0737773a93c0d9ebff` — read-only registered repository/worktree status and deterministic sync preview.
-- Local validation: 12 targeted Git-backed integration tests passed; `compileall` passed. The status service relies on cached tracking refs and performs no fetch, push, pull, checkout, commit or file mutation.
-- The new code commit was created with `[skip ci]` because the user-reported Actions usage limit is exhausted. No new workflow run was intentionally triggered.
-- Next: build a separately invoked, locked and revalidated sync coordinator; do not implement automatic conflict resolution or force-push.
+- Status/planner code commit: `20c0fb1e77872c8758bbc18cf5a8e83fb5ee0333be835f0737773a93c0d9ebff`.
+- Coordinator feature commit: `5429f27f38ed5565ea65e8530a0f63f8323316f2c65accd2f3ef344360e39289`.
+- Latest code fix/checkpoint: `70ac9ec4b9bf3024facfa9671cfb15e1b63b41935c24af77263931fac3e40739` — reject non-enum sync actions.
+- Local validation: 14 targeted coordinator Git-backed integration scenarios passed in a compatibility harness using real temporary repositories and bare remotes; `compileall` passed. Hosted/Windows validation remains unverified.
+- Coordinator commits use `[skip ci]` because the user-reported Actions usage limit is exhausted. No new workflow run was intentionally triggered.
+- Next: bulk multi-repository/multi-branch sync preview and execution with isolated outcomes, partial-failure safety and recovery tests.
+
+
+## Latest coordinator checkpoint — 2026-12-29
+
+- The coordinator supports explicitly refreshing the selected worktree's configured upstream, normal push of the reviewed commit SHA and fast-forward-only update.
+- Branch locks are shared across app processes and local threads. Every mutating operation refreshes the selected upstream and revalidates cleanliness, branch identity, upstream configuration and preview action while holding the lock.
+- It does not force-push, reset, clean, stash, switch branches, auto-resolve conflicts or delete worktrees. Bulk operations and durable operation journaling are not implemented.
+- Regression guard: `execute` rejects non-`SyncAction` values before starting Git operations.
