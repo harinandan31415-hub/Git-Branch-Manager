@@ -11,7 +11,7 @@
 - `main` is preserved; do not make implementation or context commits there.
 - Initial commit before project setup: `de8f3d7ec933a0af4fb5374bcee3f82fbef0e5141e64a2e1c84affe68a43a8c7`
 - Goal/context bootstrap checkpoint: `c1a8931dc429ca64482f99b958c8772a2107286e1ba63494f3e72e6617f02813` (documentation-only)
-- Latest code checkpoint: `20c0fb1e77872c8758bbc18cf5a8e83fb5ee0333be835f0737773a93c0d9ebff` (`feat: add read-only repository status and sync previews`)
+- Latest code checkpoint: `f56d6f9885252986ed7ff7361e3d916b6c604ac2537c7dfcb850ab57a72171c3` (`fix: bind bulk sync to preview branch identity`)
 - Latest goal/handoff updates are documentation-only commits on `development` after the code checkpoint.
 - Previous code checkpoint: `6b4ad5d67108c7e1eac40fab09936db9c413d0fff13ec80fe4dba67cc005019f`
 
@@ -59,7 +59,7 @@ The project is a Windows-first, multi-repository Git/worktree manager with safe 
 
 ## Current state and blockers
 
-- The Git adapter, worktree manager, repository registry, read-only status/planner and guarded single-worktree sync coordinator are committed. Bulk sync orchestration, event processing, desktop UI and installation are not implemented yet.
+- The Git adapter, worktree manager, repository registry, read-only status/planner, guarded single-worktree sync coordinator and selected-item bulk sync orchestration are committed. Event processing, durable bulk operation journaling/restart recovery, desktop UI and installation are not implemented yet.
 - No active PR exists. Hosted CI is configured but the latest observed run `52564467428` failed before runner assignment with zero steps (`runner_id=0`); hosted test execution remains blocked/unverified. Do not weaken the CI matrix to hide this. The user has reported that GitHub Actions usage is exhausted; both coordinator commits use `[skip ci]`, and no new workflow was intentionally triggered.
 - Git installation details, minimum supported Git version, UI toolkit, exact batching defaults and remote webhook-relay hosting are not yet validated.
 - The event-driven remote path will need a secure, reachable relay or a verified alternative. Do not claim the no-polling remote sync requirement is met by a local-only watcher.
@@ -77,7 +77,7 @@ The project is a Windows-first, multi-repository Git/worktree manager with safe 
 
 ## Next action
 
-Design and implement the guarded synchronization coordinator on top of the new status preview. Acquire per-repository/branch locks; explicitly refresh upstream refs; revalidate worktree cleanliness and ancestry immediately before operations; support safe normal pushes and verified fast-forwards only, with no force-push or automatic conflict resolution. Add fault-injection, partial-failure and recovery tests before bulk execution. Do not trigger GitHub Actions while usage is exhausted; keep the existing matrix unchanged.
+Run the local suite and focused Git-backed bulk tests; then add durable operation journaling/restart recovery and a separately selectable bulk-fetch-only action. Do not trigger GitHub Actions while usage is exhausted; keep the existing matrix unchanged.
 
 ## Resume instruction
 
@@ -119,3 +119,15 @@ Read `AI_CONTEXT.md`, `docs/ACTIVE_GOAL.md` and this file. Verify live branch/HE
 - Added regression coverage for branch and upstream mismatch, and updated bulk orchestration fakes/tests to verify identity binding.
 - Corrected package exports for the new bulk API.
 - Tests have not been executed here; no Actions run was triggered.
+
+
+## Current development checkpoint — 2026-12-29
+
+- Live `development` HEAD at code checkpoint: `f56d6f9885252986ed7ff7361e3d916b6c604ac2537c7dfcb850ab57a72171c3`.
+- Feature implementation commit: `080a75e96efd9aed8b363dafee0cbfda238dbd67201dc4d8ed22190e3cb0d05b`; preview identity safety follow-up: `f56d6f9885252986ed7ff7361e3d916b6c604ac2537c7dfcb850ab57a72171c3`.
+- Bulk sync supports deterministic cached previews, explicit selection, only push/fast-forward actions, stable execution order, isolated per-worktree errors and cooperative cancellation between worktrees.
+- Every selected item passes its previewed branch and upstream identity into the single-worktree coordinator. A changed branch or upstream is rejected before mutation.
+- Added nine orchestration tests and two real Git coordinator regression tests. They have not been executed in this environment.
+- No Actions workflow was triggered. `main` remains unchanged and no PR exists.
+- Remaining gap: bulk fetch-only operation and durable operation journal/restart recovery are not implemented; Windows and hosted CI validation remain unverified.
+- Next action: run local unit/integration tests, then design and implement crash-safe operation journaling and bounded restart reconciliation.
