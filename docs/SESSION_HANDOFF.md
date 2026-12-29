@@ -107,7 +107,7 @@ Read `AI_CONTEXT.md`, `docs/ACTIVE_GOAL.md` and this file. Verify live branch/HE
 - Added `BulkSyncCoordinator` / `BulkSyncResult` / `BulkSyncError` in `src/git_branch_manager/bulk.py` and exported them from the package.
 - Preview is read-only and deterministic. Execution requires explicit selected preview entries and permits only `PUSH` / `FAST_FORWARD`; each operation delegates to the existing `SyncCoordinator` for upstream refresh, lock acquisition and safety revalidation.
 - Per-item failures do not abort later selected entries. Cancellation is cooperative between worktrees; unstarted selections are returned explicitly.
-- Added nine focused tests in `tests/test_bulk_sync.py`. They have not been executed in this environment; do not report them as passing.
+- Added eleven focused tests in `tests/test_bulk_sync.py`. They have not been executed in this environment; do not report them as passing.
 - No GitHub Actions run was triggered because the user-reported usage limit remains exhausted.
 - Not implemented in this slice: durable journal/restart recovery, an independently selectable bulk-fetch-only action, UI wiring, Windows validation.
 - Next action: run the local test suite and inspect integration behaviour, then implement durable operation journaling and bounded recovery without retrying a partially completed Git mutation blindly.
@@ -127,7 +127,7 @@ Read `AI_CONTEXT.md`, `docs/ACTIVE_GOAL.md` and this file. Verify live branch/HE
 - Feature implementation commit: `080a75e96efd9aed8b363dafee0cbfda238dbd67201dc4d8ed22190e3cb0d05b`; preview identity safety follow-up: `f56d6f9885252986ed7ff7361e3d916b6c604ac2537c7dfcb850ab57a72171c3`.
 - Bulk sync supports deterministic cached previews, explicit selection, only push/fast-forward actions, stable execution order, isolated per-worktree errors and cooperative cancellation between worktrees.
 - Every selected item passes its previewed branch and upstream identity into the single-worktree coordinator. A changed branch or upstream is rejected before mutation.
-- Added nine orchestration tests and two real Git coordinator regression tests. They have not been executed in this environment.
+- Added eleven orchestration tests and two real Git coordinator regression tests. They have not been executed in this environment.
 - No Actions workflow was triggered. `main` remains unchanged and no PR exists.
 - Remaining gap: bulk fetch-only operation and durable operation journal/restart recovery are not implemented; Windows and hosted CI validation remain unverified.
 - Next action: run local unit/integration tests, then design and implement crash-safe operation journaling and bounded restart reconciliation.
