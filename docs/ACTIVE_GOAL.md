@@ -56,24 +56,24 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 - [x] First Git/worktree foundation implemented and tested locally: 31 unit/integration tests passed on Python 3.13.5 + Git 2.47.3; package wheel built.
 - [x] SQLite repository registry core implemented and tested: explicit registration, persistence, linked-worktree deduplication, bounded discovery, symlink avoidance and metadata-only unregister. Total local suite at that earlier checkpoint: 45 passing tests with ResourceWarning treated as an error; package wheel rebuilt.
 - [ ] Safe bulk operations — first vertical slice implemented: durable SQLite batch/item journal, selected push/fast-forward execution, a separate fetch-only batch path and conservative interruption recovery. An isolated reconstructed Linux harness ran 96 tests, but the copied file blob SHAs were not verified against the branch; treat this as diagnostic evidence, not authoritative full-suite validation. The broader milestone remains open pending exact-checkout validation, Windows validation and remaining bulk coverage.
+- [ ] Branch/worktree management — first read-only inventory slice implemented in `WorktreeManager.inventory_branches()`: local and cached remote refs, upstreams, exact local worktree paths, unattached local branches and separate symbolic remote HEAD metadata. Four focused Git-backed scenarios passed in an isolated Linux harness; full-suite, exact-checkout and Windows validation remain outstanding. Live remote change detection, explicit reviewed worktree creation and cleanup review remain.
 
 ## Current Checkpoint
 
 - Repository: **harinandan31415-hub/Git-Branch-Manager**
 - Active branch: **development**; preserve **main**.
-- Last verified branch parent before this context refresh: **64c1e14bc93aded476b01a05092f776585f2d2dfc0b25542fdca9dbf5fc292f0**. This is a documentation-only checkpoint; always query the live development ref on resume rather than treating this parent as the current HEAD.
-- Parent checkpoint: **651d352597298949fe21482e906750541c35a75bd1799d243eb3c48490901de8**, itself a documentation-only follow-up to code checkpoint **b8ce396f39c556cd3b1fb022f7ccfd16909a0d2cf5dd1d2f14796efca9b1fe27**.
-- The registry fix corrected the malformed linked-worktree grouping expressions and added an exact-path regression assertion.
-- Supplementary reconstructed Linux evidence: 96 tests and compileall passed, but reconstructed files were not proven byte-identical to Git blobs. This is diagnostic only, not authoritative exact-checkout validation.
-- Live source inspection confirms WorktreeManager lists worktrees, attaches an existing local branch, and creates a new local branch from a verified commit. It does not yet inventory branch refs or map every local branch to its worktree.
-- The architecture now specifies a read-only branch inventory first, an explicit non-mutating remote-head comparison second, and reviewed worktree creation. Rename candidates remain hypotheses; deletion/cleanup is review-only.
-- At the last live GitHub check before this context refresh, there were no open PRs, no combined status checks and no push workflow runs. No workflow was triggered during this resume.
-- **main** remains unchanged at **de8f3d7e**. The local Windows filesystem bridge is currently unavailable, so no exact-checkout test/build or Windows validation was performed in this session.
-- GitHub Actions usage is user-reported exhausted. Keep hosted workflows untriggered until the user says usage is available.
+- Live code checkpoint: **940bedfc095067986d0aadbc7c3a66b38946857c7ee45f52295758c47188dafa** (`feat: add read-only local and remote branch inventory [skip ci]`).
+- Previous documentation checkpoint: **9b585c82935e53f6e8f7e3da7685b972197526989b93877d35decb7e63161edf**. The implementation commit is a direct child of that checkpoint.
+- Added `WorktreeManager.inventory_branches()` and exported the inventory dataclasses: `LocalBranchInfo`, `RemoteBranchInfo`, `SymbolicRemoteHead`, and `BranchInventory`.
+- The inventory reads local refs and cached remote-tracking refs only; it maps local branches to exact worktree paths, reports unattached local branches, and keeps symbolic remote HEAD pointers separate. It performs no fetch, network query, pruning or worktree mutation.
+- Added four Git-backed tests for checked-out/unattached branches, slash-containing branch names, multiple remotes, upstream tracking, symbolic remote HEAD, offline inventory/ref immutability and detached/locked worktrees.
+- Focused validation: all four scenarios passed in an isolated Linux harness using temporary repositories. The changed source, package export and test blobs were independently verified byte-for-byte against the committed GitHub blob SHA-256 values. The harness used a compatible adapter and is not the full project suite.
+- Exact local checkout, complete unit/integration suite, compileall, wheel build and Windows validation remain outstanding because the local filesystem bridge is unavailable. Do not treat the focused harness as full-suite validation.
+- At the live GitHub check for this code commit: `main` remained unchanged at **de8f3d7e**; no open PRs, combined status checks or push workflow runs were found. No Actions workflow was triggered.
 
 ## Next Action
 
-When the local filesystem bridge is available, validate the exact development checkout first: verify its HEAD is **64c1e14** (or the current documentation-only descendant), run the full unit/integration suite, compileall and package build, and record the actual results. Then implement the first branch/worktree code slice: a strictly read-only local branch inventory that joins refs/heads with worktree paths and reports unattached local branches. Add Git-backed tests for symbolic refs, branch names with slashes, linked worktrees, detached/locked/prunable cases and offline operation. Keep remote inspection separate and non-mutating; do not add deletion or prune behaviour. Update this goal and the handoff after that implementation checkpoint.
+When the local Windows filesystem bridge is available, update the `development` checkout to **940bedfc095067986d0aadbc7c3a66b38946857c7ee45f52295758c47188dafa**, confirm the clean working tree and exact HEAD, then run the full unit/integration suite, `compileall` and package build. Record the actual outcomes and fix any failures before proceeding. Next implement explicit, read-only remote advertised-head inspection as a separate operation (no implicit fetch or prune), comparing the server's advertised branch heads with cached remote-tracking refs and classifying new, updated and disappeared refs for review only. Add tests for remote offline/authentication failures and unchanged local refs. Continue to keep all deletion, pruning, retargeting and cleanup review-only. Keep GitHub Actions disabled while usage is exhausted.
 
 ## Change History
 
@@ -110,3 +110,5 @@ When the local filesystem bridge is available, validate the exact development ch
 - 2026-12-29 — Resumed from GitHub and verified live HEAD 651d3525 (documentation-only parent b8ce396f); main unchanged, no open PRs or HEAD CI runs. Inspected WorktreeManager and tests, then scoped a read-only branch inventory as the first branch/worktree lifecycle slice. Local filesystem bridge unavailable; no code tests or Windows checks were run in this session.
 
 - 2026-12-29 — Added the branch/worktree lifecycle design contract and refreshed the live checkpoint to 64c1e14; code remains unchanged at b8ce396f. Exact local validation remains blocked by the unavailable filesystem bridge.
+
+- 2026-12-29 — Added Branch Inventory v1 on development at 940bedfc095067986d0aadbc7c3a66b38946857c7ee45f52295758c47188dafa. Four focused real-Git Linux harness scenarios passed; changed source/export/test blobs match GitHub blob SHA-256. Complete suite, package build, exact Windows checkout and Windows validation remain outstanding.

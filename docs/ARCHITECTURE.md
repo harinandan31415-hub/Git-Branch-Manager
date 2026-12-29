@@ -106,13 +106,27 @@ These choices must be verified with focused prototypes and tests before being ma
 - Bulk orchestration is backed by a SQLite operation journal and has a separately selectable fetch-only path. Recovery never blindly replays an unfinished Git mutation: it waits for the matching branch lock to be released, then marks the item interrupted for manual review.
 
 
-## Branch and worktree lifecycle — next implementation slice
+## Branch and worktree lifecycle
+
+### Implemented first slice: read-only cached inventory
+
+- `WorktreeManager.inventory_branches()` reads refs under `refs/heads/` and `refs/remotes/` with `git for-each-ref`, reads configured remote names, and joins local branch refs to `git worktree list --porcelain` output.
+- `LocalBranchInfo` carries the short branch name, full local ref, commit ID, configured upstream and exact worktree paths. An empty path tuple means the branch is currently not checked out in a known worktree; it is an attachable candidate, not an automatic action.
+- `RemoteBranchInfo` represents cached remote-tracking refs only. It is not evidence of the current server-side state.
+- `SymbolicRemoteHead` represents remote symbolic default-branch pointers separately, so entries such as `origin/HEAD` are not offered as real branch choices.
+- The inventory also returns the full worktree list, preserving detached, bare, locked and prunable metadata. It does not fetch, contact remotes, prune refs, create branches, check out branches or add/remove worktrees.
+- The new tests cover checked-out and unattached local branches, slash-containing names, multiple remotes, symbolic remote HEAD, offline inventory/ref immutability, and detached/locked worktrees.
+- Focused validation: four Git-backed scenarios passed in an isolated Linux harness using temporary repositories. The changed source, export and test blobs were independently verified byte-for-byte against GitHub blob SHA-256 values. The harness used a compatible test adapter and did not run the complete project suite; exact-checkout, full-suite, package-build and Windows validation remain outstanding.
+
+### Remaining lifecycle work
+
+### 1. Read-only branch inventory
 
 ### 1. Read-only branch inventory
 
 Add an explicit branch inventory operation to the worktree-management layer.
 
-- Enumerate local branch refs under **refs/heads/** and cached remote-tracking refs under **refs/remotes/** using Git ref metadata. Do not infer branches from folder names.
+- The initial inventory described above is implemented. Keep this operation read-only and deterministic; extend its tests before adding any mutation.
 - Preserve each branch identity as a full ref plus commit object ID. Include its configured upstream and tracking relationship when Git can establish them.
 - Treat symbolic remote HEAD refs (for example, a remote default-branch pointer) as metadata, not as selectable branch names.
 - Cross-reference local branch refs with the existing porcelain worktree list. Report whether each local branch is checked out, and the exact worktree path when it is.

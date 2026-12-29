@@ -8,6 +8,7 @@ The core foundation now includes:
 
 - A non-interactive Git process adapter with argument-vector execution, timeouts, typed errors and terminal-prompt suppression.
 - Conservative worktree listing and creation, including checks for existing destinations, overlapping worktree paths, invalid branches and duplicate branch checkouts.
+- Read-only local and cached remote-tracking branch inventory, including full refs and commit IDs, upstream tracking, checked-out worktree paths, detached/locked/prunable worktree metadata, and separate symbolic remote `HEAD` pointers. Inventory does not fetch, contact remotes or prune.
 - A SQLite-backed repository registry with explicit registration, bounded Projects-root discovery, linked-worktree deduplication and metadata-only unregistering.
 - Read-only repository/worktree status with dirty-state, upstream, ahead/behind and fast-forward-ancestry inspection.
 - A deterministic synchronization preview that labels branches in-sync, push candidates, verified fast-forward candidates, paused states, review-required states or skips.
@@ -34,4 +35,4 @@ The package invokes Git internally. You do not need to use the Git CLI for norma
 
 ## Scope and limitations
 
-This is a core library foundation, not yet the finished desktop application. Worktree creation requires an existing parent directory and never uses an existing destination path. Bulk sync and fetch-only orchestration now exist in the core, but the complete safe-bulk milestone remains open pending local test execution and broader integration validation. Event-driven background sync, branch/worktree lifecycle management, desktop UI and Windows installation remain future milestones.
+This is a core library foundation, not yet the finished desktop application. Worktree creation requires an existing parent directory and never uses an existing destination path. Bulk sync and fetch-only orchestration now exist in the core, but the complete safe-bulk milestone remains open pending exact-checkout and Windows validation. Branch inventory v1 is read-only and local/cached-ref based; it is not live remote discovery. Event-driven background sync, live remote-branch change inspection, reviewed creation of local worktrees from remote-tracking refs, the remaining branch/worktree lifecycle workflow, desktop UI and Windows installation remain future milestones.
