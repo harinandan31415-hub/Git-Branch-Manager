@@ -11,7 +11,7 @@
 - `main` is preserved; do not make implementation or context commits there.
 - Initial commit before project setup: `de8f3d7ec933a0af4fb5374bcee3f82fbef0e5141e64a2e1c84affe68a43a8c7`
 - Goal/context bootstrap checkpoint: `c1a8931dc429ca64482f99b958c8772a2107286e1ba63494f3e72e6617f02813` (documentation-only)
-- Latest code checkpoint: `b8ce396f39c556cd3b1fb022f7ccfd16909a0d2cf5dd1d2f14796efca9b1fe27` (registry syntax fix); live branch HEAD is `64c1e14bc93aded476b01a05092f776585f2d2dfc0b25542fdca9dbf5fc292f0` (documentation-only lifecycle design)
+- Latest code checkpoint: `b8ce396f39c556cd3b1fb022f7ccfd16909a0d2cf5dd1d2f14796efca9b1fe27` (registry syntax fix); last verified branch parent before this context refresh is `64c1e14bc93aded476b01a05092f776585f2d2dfc0b25542fdca9dbf5fc292f0` (documentation-only lifecycle design). Query the live branch ref on resume.
 - Latest goal/handoff updates are documentation-only commits on `development` after the code checkpoint.
 - Previous code checkpoint: `6b4ad5d67108c7e1eac40fab09936db9c413d0fff13ec80fe4dba67cc005019f`
 
@@ -173,10 +173,11 @@ Read `AI_CONTEXT.md`, `docs/ACTIVE_GOAL.md` and this file. Verify live branch/HE
 - Next: validate exact checkout when filesystem access is restored; then implement read-only branch inventory with Git-backed tests. Keep work on development and preserve main.
 
 
-## Latest documentation checkpoint — 2026-12-29
+## Lifecycle design checkpoint — 2026-12-29
 
-- Live development HEAD: 64c1e14bc93aded476b01a05092f776585f2d2dfc0b25542fdca9dbf5fc292f0. This is a documentation-only commit based on 651d3525; latest code remains b8ce396f39c556cd3b1fb022f7ccfd16909a0d2cf5dd1d2f14796efca9b1fe27.
-- Added the branch/worktree lifecycle contract to docs/ARCHITECTURE.md and updated docs/ACTIVE_GOAL.md / this handoff with the correct live checkpoint.
+- Last verified branch parent before this context refresh: 64c1e14bc93aded476b01a05092f776585f2d2dfc0b25542fdca9dbf5fc292f0. Query the live development ref on resume for the exact current HEAD; this handoff is updated in a documentation-only commit.
+- Latest code checkpoint remains b8ce396f39c556cd3b1fb022f7ccfd16909a0d2cf5dd1d2f14796efca9b1fe27.
+- Added the branch/worktree lifecycle contract to docs/ARCHITECTURE.md and updated docs/ACTIVE_GOAL.md / this handoff.
 - First implementation slice: read-only local ref inventory joined to Git worktree metadata, with explicit unattached-branch classification. Remote inspection stays separate; rename candidates are heuristic/manual-review only; cleanup remains non-mutating.
 - No code changed and no tests were run in this documentation-only checkpoint. Local filesystem bridge unavailable; exact checkout and Windows validation remain outstanding.
-- main preserved; no open PR; no HEAD CI statuses or push runs. Actions not triggered.
+- main preserved; no open PR; no HEAD CI statuses or push runs at the last live check. Actions not triggered.

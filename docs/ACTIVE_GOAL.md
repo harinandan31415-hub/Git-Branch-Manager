@@ -61,13 +61,13 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 
 - Repository: **harinandan31415-hub/Git-Branch-Manager**
 - Active branch: **development**; preserve **main**.
-- Live development HEAD: **64c1e14bc93aded476b01a05092f776585f2d2dfc0b25542fdca9dbf5fc292f0** (documentation-only lifecycle design checkpoint).
+- Last verified branch parent before this context refresh: **64c1e14bc93aded476b01a05092f776585f2d2dfc0b25542fdca9dbf5fc292f0**. This is a documentation-only checkpoint; always query the live development ref on resume rather than treating this parent as the current HEAD.
 - Parent checkpoint: **651d352597298949fe21482e906750541c35a75bd1799d243eb3c48490901de8**, itself a documentation-only follow-up to code checkpoint **b8ce396f39c556cd3b1fb022f7ccfd16909a0d2cf5dd1d2f14796efca9b1fe27**.
 - The registry fix corrected the malformed linked-worktree grouping expressions and added an exact-path regression assertion.
 - Supplementary reconstructed Linux evidence: 96 tests and compileall passed, but reconstructed files were not proven byte-identical to Git blobs. This is diagnostic only, not authoritative exact-checkout validation.
 - Live source inspection confirms WorktreeManager lists worktrees, attaches an existing local branch, and creates a new local branch from a verified commit. It does not yet inventory branch refs or map every local branch to its worktree.
 - The architecture now specifies a read-only branch inventory first, an explicit non-mutating remote-head comparison second, and reviewed worktree creation. Rename candidates remain hypotheses; deletion/cleanup is review-only.
-- GitHub reports no open PRs, no combined status checks and no push workflow runs for the preceding HEAD. No workflow was triggered during this resume.
+- At the last live GitHub check before this context refresh, there were no open PRs, no combined status checks and no push workflow runs. No workflow was triggered during this resume.
 - **main** remains unchanged at **de8f3d7e**. The local Windows filesystem bridge is currently unavailable, so no exact-checkout test/build or Windows validation was performed in this session.
 - GitHub Actions usage is user-reported exhausted. Keep hosted workflows untriggered until the user says usage is available.
 
