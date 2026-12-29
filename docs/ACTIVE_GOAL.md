@@ -66,7 +66,7 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 - `main` remains unchanged at `de8f3d7ec933a0af4fb5374bcee3f82fbef0e5141e64a2e1c84affe68a43a8c7`.
 - No pull requests exist.
 - Local validation at code checkpoint `39a9149`: 45 tests passed on Linux with Python 3.13.5 and Git 2.47.3; tests were run with `ResourceWarning` treated as an error; `compileall` passed and package wheel `git_branch_manager-0.1.0-py3-none-any.whl` built successfully.
-- GitHub Actions for the previous code SHA failed before any job steps started: all six matrix jobs had zero steps and no runner assigned (`runner_id=0`). The latest Actions run for `39a9149` was queued when last checked; hosted execution and Windows validation remain unverified.
+- GitHub Actions run `52564204385` targeted the exact registry code SHA `39a9149151a2f729f609de0b4e2790c93764503956130c61063317989a959251` and completed with failure before any job steps started: all six matrix jobs had zero steps and no runner assigned (`runner_id=0`). This is not evidence of a test failure; hosted execution and Windows validation remain unverified.
 
 ## Next Action
 
@@ -80,3 +80,5 @@ Build the next read-only repository/branch status and synchronization-preview la
 - 2026-12-29 — Committed the first Python Git/worktree foundation at `6b4ad5d67108c7e1eac40fab09936db9c413d0fff13ec80fe4dba67cc005019f`: 31 local tests pass and the package wheel builds. Added Linux/Windows × Python 3.11–3.13 CI; first hosted run failed before steps started because no runner was assigned, so hosted validation is still blocked.
 
 - 2026-12-29 — Committed the SQLite registry and bounded discovery at `39a9149151a2f729f609de0b4e2790c93764503956130c61063317989a959251`. Five changed files were fetched back and their Git blob SHAs matched the intended local content. The 45-test suite and package build passed locally. CI run `52564204385` was queued when checked.
+
+- 2026-12-29 — Follow-up CI run `52564204385` for registry commit `39a9149` also failed before any steps ran; all six matrix jobs show `runner_id=0`. Recorded as a hosted-runner blocker, not a code-test result. Local validation remains 45/45 passing.
