@@ -30,6 +30,8 @@ from .sync import (
     SyncSafetyError,
 )
 
+from .bulk import BulkSyncCoordinator, BulkSyncError, BulkSyncResult
+
 __all__ = [
     "GitCommandError",
     "GitError",
@@ -60,4 +62,7 @@ __all__ = [
     "SyncOperation",
     "SyncOperationResult",
     "SyncSafetyError",
+    "BulkSyncCoordinator",
+    "BulkSyncError",
+    "BulkSyncResult",
 ]

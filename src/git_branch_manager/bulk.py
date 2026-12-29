@@ -116,6 +116,8 @@ class BulkSyncCoordinator:
                 raise BulkSyncError(
                     f"Action '{item.action.value}' is not eligible for automatic bulk execution"
                 )
+            if not item.branch or not item.upstream:
+                raise BulkSyncError("An executable preview item must include its branch and upstream identity")
             selected_set.add(item)
 
         # The preview order is stable and independent of UI selection order.
@@ -136,7 +138,12 @@ class BulkSyncCoordinator:
                 else SyncOperation.FAST_FORWARD
             )
             try:
-                outcome = self.sync_coordinator.execute(item.worktree_path, item.action)
+                outcome = self.sync_coordinator.execute(
+                    item.worktree_path,
+                    item.action,
+                    expected_branch=item.branch,
+                    expected_upstream=item.upstream,
+                )
             except Exception as exc:
                 # Do not let one unexpected per-worktree error abort the batch.
                 # Avoid copying arbitrary exception text into user-visible logs.

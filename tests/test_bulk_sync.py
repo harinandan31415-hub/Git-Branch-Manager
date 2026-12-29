@@ -42,34 +42,40 @@ def result_for(plan_item: SyncPlanItem, success: bool = True) -> SyncOperationRe
 
 
 class FakeSyncCoordinator:
-    def __init__(self, failures: set[Path] | None = None, exceptions: set[Path] | None = None):
+    def __init__(
+        self,
+        items: tuple[SyncPlanItem, ...],
+        failures: set[Path] | None = None,
+        exceptions: set[Path] | None = None,
+    ):
+        self.items = {candidate.worktree_path: candidate for candidate in items}
         self.failures = failures or set()
         self.exceptions = exceptions or set()
-        self.calls: list[tuple[Path, SyncAction]] = []
+        self.calls: list[tuple[Path, SyncAction, str | None, str | None]] = []
 
-    def execute(self, path: Path, action: SyncAction) -> SyncOperationResult:
-        self.calls.append((path, action))
+    def execute(
+        self,
+        path: Path,
+        action: SyncAction,
+        *,
+        expected_branch: str | None = None,
+        expected_upstream: str | None = None,
+    ) -> SyncOperationResult:
+        self.calls.append((path, action, expected_branch, expected_upstream))
         if path in self.exceptions:
             raise RuntimeError("simulated internal error")
-        selected = next(
-            candidate for candidate in ALL_ITEMS
-            if candidate.worktree_path == path
-        )
+        selected = self.items[path]
         return result_for(selected, success=path not in self.failures)
-
-
-ALL_ITEMS: tuple[SyncPlanItem, ...] = ()
 
 
 class BulkSyncCoordinatorTests(unittest.TestCase):
     def setUp(self) -> None:
-        global ALL_ITEMS
         self.first = item("alpha", SyncAction.PUSH)
         self.second = item("beta", SyncAction.FAST_FORWARD)
         self.third = item("gamma", SyncAction.PUSH)
-        ALL_ITEMS = (self.first, self.second, self.third)
-        self.plan = SyncPlan(ALL_ITEMS)
-        self.executor = FakeSyncCoordinator()
+        self.items = (self.first, self.second, self.third)
+        self.plan = SyncPlan(self.items)
+        self.executor = FakeSyncCoordinator(self.items)
         self.service = Mock()
         self.service.collect.return_value = ("status snapshot",)
         self.planner = Mock()
@@ -86,23 +92,27 @@ class BulkSyncCoordinatorTests(unittest.TestCase):
         self.service.collect.assert_called_once_with()
         self.planner.build.assert_called_once_with(("status snapshot",))
 
-    def test_selected_items_execute_in_preview_order(self) -> None:
+    def test_selected_items_execute_in_preview_order_and_bind_identity(self) -> None:
         outcome = self.bulk.execute(self.plan, (self.third, self.first))
 
         self.assertEqual(
-            [path for path, _ in self.executor.calls],
+            [call[0] for call in self.executor.calls],
             [self.first.worktree_path, self.third.worktree_path],
         )
         self.assertEqual(outcome.selected_items, (self.first, self.third))
         self.assertEqual(outcome.attempted, 2)
         self.assertEqual(outcome.succeeded, 2)
         self.assertEqual(outcome.failed, 0)
+        self.assertEqual(
+            self.executor.calls[0][2:],
+            (self.first.branch, self.first.upstream),
+        )
         self.assertFalse(outcome.cancelled)
 
     def test_one_failed_branch_does_not_stop_later_branches(self) -> None:
         self.executor.failures.add(self.second.worktree_path)
 
-        outcome = self.bulk.execute(self.plan, ALL_ITEMS)
+        outcome = self.bulk.execute(self.plan, self.items)
 
         self.assertEqual(len(self.executor.calls), 3)
         self.assertEqual(outcome.attempted, 3)
@@ -116,7 +126,7 @@ class BulkSyncCoordinatorTests(unittest.TestCase):
     def test_unexpected_branch_exception_is_isolated(self) -> None:
         self.executor.exceptions.add(self.second.worktree_path)
 
-        outcome = self.bulk.execute(self.plan, ALL_ITEMS)
+        outcome = self.bulk.execute(self.plan, self.items)
 
         self.assertEqual(len(self.executor.calls), 3)
         self.assertEqual(outcome.failed, 1)
@@ -132,7 +142,7 @@ class BulkSyncCoordinatorTests(unittest.TestCase):
 
         outcome = self.bulk.execute(
             self.plan,
-            ALL_ITEMS,
+            self.items,
             cancel_requested=cancel_after_first,
         )
 
@@ -166,6 +176,16 @@ class BulkSyncCoordinatorTests(unittest.TestCase):
 
         with self.assertRaises(BulkSyncError):
             self.bulk.execute(duplicate_plan, (self.first,))
+        self.assertEqual(self.executor.calls, [])
+
+    def test_missing_preview_identity_is_rejected_before_execution(self) -> None:
+        from dataclasses import replace
+
+        incomplete = replace(self.first, upstream=None)
+        plan = SyncPlan((incomplete,))
+
+        with self.assertRaises(BulkSyncError):
+            self.bulk.execute(plan, (incomplete,))
         self.assertEqual(self.executor.calls, [])
 
     def test_empty_selection_is_a_no_op(self) -> None:

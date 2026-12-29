@@ -194,12 +194,16 @@ class SyncCoordinator:
         self,
         worktree_path: str | os.PathLike[str],
         expected_action: SyncAction,
+        *,
+        expected_branch: str | None = None,
+        expected_upstream: str | None = None,
     ) -> SyncOperationResult:
         """Refresh, re-plan and execute one approved action if it is still safe.
 
-        The caller must pass the action shown in the latest preview. The method
-        refreshes the upstream while holding a per-branch lock and refuses to
-        execute if the refreshed state no longer matches that approval.
+        The caller must pass the action shown in the latest preview. Optional
+        branch/upstream expectations bind a bulk operation to the exact
+        worktree identity shown in that preview. The method refreshes the
+        upstream while holding a per-branch lock and refuses stale approvals.
         """
         if not isinstance(expected_action, SyncAction) or expected_action not in {SyncAction.PUSH, SyncAction.FAST_FORWARD}:
             raise ValueError("Only an explicitly previewed push or fast-forward may be executed")
@@ -210,12 +214,22 @@ class SyncCoordinator:
         try:
             record, manager, worktree = self._resolve_registered_worktree(display_path)
             branch = worktree.branch
+            if expected_branch is not None and branch != expected_branch:
+                raise SyncSafetyError(
+                    f"Previewed branch '{expected_branch}' is no longer checked out; "
+                    f"the current worktree branch is '{branch or 'detached'}'."
+                )
             if branch is None:
                 raise SyncSafetyError("Detached HEAD has no local branch to synchronize")
             with self._lock(record, branch):
                 self._assert_executable(worktree)
                 before = self.status_service._inspect_worktree(worktree)
                 self._assert_clean(before)
+                if expected_upstream is not None and before.upstream != expected_upstream:
+                    raise SyncSafetyError(
+                        f"Previewed upstream '{expected_upstream}' changed to "
+                        f"'{before.upstream or 'none'}'; rebuild the preview before retrying."
+                    )
                 remote, remote_ref, upstream_ref = self._upstream_refs(manager.repository, worktree)
                 self._assert_same_branch(worktree, self._current_worktree(manager, worktree.path))
 
@@ -229,6 +243,11 @@ class SyncCoordinator:
                     raise SyncSafetyError("The branch upstream changed during fetch; review the branch configuration and retry")
                 fresh_status = self.status_service._inspect_worktree(current)
                 self._assert_clean(fresh_status)
+                if expected_upstream is not None and fresh_status.upstream != expected_upstream:
+                    raise SyncSafetyError(
+                        f"Previewed upstream '{expected_upstream}' changed during validation; "
+                        "rebuild the preview before retrying."
+                    )
                 fresh_plan = self.planner.build((RepositoryStatus(record, (fresh_status,)),))
                 actual_action = fresh_plan.items[0].action if fresh_plan.items else SyncAction.REVIEW
                 if actual_action is not expected_action:

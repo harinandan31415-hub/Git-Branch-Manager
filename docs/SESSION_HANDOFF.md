@@ -111,3 +111,11 @@ Read `AI_CONTEXT.md`, `docs/ACTIVE_GOAL.md` and this file. Verify live branch/HE
 - No GitHub Actions run was triggered because the user-reported usage limit remains exhausted.
 - Not implemented in this slice: durable journal/restart recovery, an independently selectable bulk-fetch-only action, UI wiring, Windows validation.
 - Next action: run the local test suite and inspect integration behaviour, then implement durable operation journaling and bounded recovery without retrying a partially completed Git mutation blindly.
+
+
+## Bulk preview identity guard follow-up — 2026-12-29
+
+- Bulk operations now pass the exact previewed branch and upstream into `SyncCoordinator.execute`; the coordinator rejects either identity changing before execution. This closes the case where a worktree checkout/upstream changes but still happens to yield the same broad action.
+- Added regression coverage for branch and upstream mismatch, and updated bulk orchestration fakes/tests to verify identity binding.
+- Corrected package exports for the new bulk API.
+- Tests have not been executed here; no Actions run was triggered.

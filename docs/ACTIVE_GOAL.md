@@ -101,3 +101,6 @@ Extend the bulk synchronization vertical slice with durable operation journaling
 - Added focused orchestration tests in `tests/test_bulk_sync.py` for selection validation, preview wiring, deterministic order, partial failures, unexpected errors, cancellation and empty selection.
 - Validation status: tests were added but not executed in this environment. No GitHub Actions run was triggered; Windows validation remains unverified.
 - Scope limitation: this slice has no durable operation journal/restart resumption and no separately selectable bulk-fetch-only action. The broader safe-bulk-operations criterion therefore remains unchecked.
+
+
+- 2026-12-29 — Tightened bulk preview binding: selected operations now pass their expected branch and upstream into `SyncCoordinator.execute`; branch/upstream changes since preview are rejected. Added regression tests for mismatched preview identities. Tests remain unexecuted in this environment.

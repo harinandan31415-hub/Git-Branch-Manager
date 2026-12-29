@@ -100,7 +100,7 @@ These choices must be verified with focused prototypes and tests before being ma
 
 - `BulkSyncCoordinator.preview()` collects one read-only status snapshot and delegates to the deterministic `SyncPlanner`. It does not fetch or mutate repositories.
 - Execution requires the caller to pass that preview and an explicit selection. Only `PUSH` and verified `FAST_FORWARD` preview actions are accepted; review, pause, in-sync and skip entries cannot be submitted.
-- Selected entries execute sequentially in preview order, regardless of UI selection order. Every entry is delegated to `SyncCoordinator.execute`, which refreshes the configured upstream and revalidates state while holding the per-repository/branch lock.
+- Selected entries execute sequentially in preview order, regardless of UI selection order. Every entry is delegated to `SyncCoordinator.execute`, which also checks the previewed branch and upstream identity before refreshing and revalidating state under the per-repository/branch lock.
 - A failed result or unexpected per-item exception is isolated; later selected worktrees still run. Cooperative cancellation is checked between worktrees and never interrupts a running Git command.
 - The result reports attempted outcomes, success/failure counts and items not started after cancellation. No implicit selection of all branches occurs.
 - This is an in-process orchestration layer, not durable job recovery. Persistent operation journaling, restart resumption and an independently selectable bulk-fetch-only action remain future work.

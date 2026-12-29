@@ -248,5 +248,36 @@ class SyncCoordinatorTests(unittest.TestCase):
         self.assertEqual(git(self.repo, "rev-parse", "HEAD"), head)
 
 
+    def test_previewed_branch_identity_mismatch_is_rejected(self) -> None:
+        initial_remote_head = git(self.base, "--git-dir", str(self.remote), "rev-parse", "refs/heads/main")
+        self.local_commit()
+        local_head = git(self.repo, "rev-parse", "HEAD")
+        result = self.coordinator.execute(
+            self.repo,
+            SyncAction.PUSH,
+            expected_branch="not-main",
+            expected_upstream="origin/main",
+        )
+        self.assertFalse(result.success)
+        self.assertIn("Previewed branch", result.message)
+        self.assertEqual(git(self.repo, "rev-parse", "HEAD"), local_head)
+        self.assertEqual(
+            git(self.base, "--git-dir", str(self.remote), "rev-parse", "refs/heads/main"),
+            initial_remote_head,
+        )
+
+    def test_previewed_upstream_identity_mismatch_is_rejected(self) -> None:
+        self.local_commit()
+        local_head = git(self.repo, "rev-parse", "HEAD")
+        result = self.coordinator.execute(
+            self.repo,
+            SyncAction.PUSH,
+            expected_branch="main",
+            expected_upstream="origin/not-main",
+        )
+        self.assertFalse(result.success)
+        self.assertIn("Previewed upstream", result.message)
+        self.assertEqual(git(self.repo, "rev-parse", "HEAD"), local_head)
+
 if __name__ == "__main__":
     unittest.main()
