@@ -100,3 +100,14 @@ Read `AI_CONTEXT.md`, `docs/ACTIVE_GOAL.md` and this file. Verify live branch/HE
 - Branch locks are shared across app processes and local threads. Every mutating operation refreshes the selected upstream and revalidates cleanliness, branch identity, upstream configuration and preview action while holding the lock.
 - It does not force-push, reset, clean, stash, switch branches, auto-resolve conflicts or delete worktrees. Bulk operations and durable operation journaling are not implemented.
 - Regression guard: `execute` rejects non-`SyncAction` values before starting Git operations.
+
+
+## Bulk synchronization checkpoint — 2026-12-29
+
+- Added `BulkSyncCoordinator` / `BulkSyncResult` / `BulkSyncError` in `src/git_branch_manager/bulk.py` and exported them from the package.
+- Preview is read-only and deterministic. Execution requires explicit selected preview entries and permits only `PUSH` / `FAST_FORWARD`; each operation delegates to the existing `SyncCoordinator` for upstream refresh, lock acquisition and safety revalidation.
+- Per-item failures do not abort later selected entries. Cancellation is cooperative between worktrees; unstarted selections are returned explicitly.
+- Added nine focused tests in `tests/test_bulk_sync.py`. They have not been executed in this environment; do not report them as passing.
+- No GitHub Actions run was triggered because the user-reported usage limit remains exhausted.
+- Not implemented in this slice: durable journal/restart recovery, an independently selectable bulk-fetch-only action, UI wiring, Windows validation.
+- Next action: run the local test suite and inspect integration behaviour, then implement durable operation journaling and bounded recovery without retrying a partially completed Git mutation blindly.

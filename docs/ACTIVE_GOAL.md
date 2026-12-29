@@ -75,7 +75,7 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 
 ## Next Action
 
-Build bulk synchronization orchestration on top of the tested single-worktree coordinator. Produce a deterministic multi-repository/multi-branch preview, allow explicit selection, execute each selected branch independently with isolated outcomes, and continue safely after an individual branch fails. Refresh and revalidate each branch under its own lock; never force-push or auto-resolve divergence. Add partial-failure, cancellation and restart/recovery tests. Do not trigger GitHub Actions while usage is exhausted.
+Extend the bulk synchronization vertical slice with durable operation journaling/restart recovery and a separately selectable bulk-fetch-only action. Then complete the broader safe-bulk-operations definition with end-to-end tests. Do not trigger GitHub Actions while usage is exhausted.
 
 - 2026-12-29 — Added the guarded single-worktree sync coordinator at `5429f27f38ed5565ea65e8530a0f63f8323316f2c65accd2f3ef344360e39289`, with targeted tests for upstream refresh, normal push, fast-forward-only update, dirty worktree preservation, stale previews, divergence, remote races, offline remotes and cross-process locks. Follow-up fix `70ac9ec4b9bf3024facfa9671cfb15e1b63b41935c24af77263931fac3e40739` makes action inputs strictly typed. 14 local compatibility-harness integration scenarios passed; no Actions workflow was started.
 
@@ -92,3 +92,12 @@ Build bulk synchronization orchestration on top of the tested single-worktree co
 
 
 - 2026-12-29 — Added read-only repository/worktree status and deterministic synchronization previews at code checkpoint `20c0fb1e77872c8758bbc18cf5a8e83fb5ee0333be835f0737773a93c0d9ebff`. 12 targeted Git-backed tests passed locally; the status layer only reads cached upstream refs and never fetches or mutates Git state. Hosted Actions were intentionally skipped because usage is exhausted.
+
+
+## Latest progress — 2026-12-29
+
+- Added `BulkSyncCoordinator` in `src/git_branch_manager/bulk.py`. It builds deterministic previews from one cached status snapshot, requires explicit selection, rejects non-executable or duplicate entries, and delegates selected push/fast-forward operations to the guarded single-worktree coordinator.
+- Bulk outcomes are isolated per worktree. Failed results and unexpected per-item exceptions do not abort later entries. Cooperative cancellation is checked only between worktrees, and the result lists work not started.
+- Added focused orchestration tests in `tests/test_bulk_sync.py` for selection validation, preview wiring, deterministic order, partial failures, unexpected errors, cancellation and empty selection.
+- Validation status: tests were added but not executed in this environment. No GitHub Actions run was triggered; Windows validation remains unverified.
+- Scope limitation: this slice has no durable operation journal/restart resumption and no separately selectable bulk-fetch-only action. The broader safe-bulk-operations criterion therefore remains unchecked.
