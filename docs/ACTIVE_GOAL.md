@@ -1,0 +1,71 @@
+# Active Goal — Git Branch Manager
+
+## Status
+
+ACTIVE
+
+## Objective
+
+Build a reliable Windows desktop application that manages multiple GitHub repositories and branch worktrees, and safely synchronizes local and remote changes in both directions through event-driven automation while keeping GitHub Desktop as the user's primary Git interface.
+
+## Definition of Done
+
+- [ ] **Architecture and product contract:** Document and validate the component boundaries, supported Git/worktree model, per-branch automation modes, event-delivery model, security boundaries and failure behaviour before they become hard-to-change implementation assumptions.
+- [ ] **Repository onboarding:** Register existing local repositories without replacing them, discover repositories under a configured Projects root, identify duplicates and support adding/removing registrations without deleting user data.
+- [ ] **Branch/worktree management:** Discover remote/local branches; create missing worktrees; report current branch, path and tracking state; identify new, deleted and renamed remote branches; make potentially destructive cleanup review-only.
+- [ ] **Safe bulk operations:** Provide previewable fetch, status, safe update and push operations across selected/all repositories and branches, with per-branch results. Never force-push, silently overwrite uncommitted work or overwrite remote commits.
+- [ ] **Useful status and diagnostics:** Report dirty/clean state, ahead/behind counts, divergence, conflicts, stale/orphaned worktrees, missing remotes and actionable error reasons.
+- [ ] **Configurable synchronization modes:** Support manual mode, push-after-manual-commit mode and full-auto mode. Full-auto must batch distinct changed files using configurable quiet/debounce periods and thresholds before creating a commit and pushing; it must not commit each raw filesystem notification independently.
+- [ ] **Event-driven local detection:** Use filesystem notifications and Git commit events/hooks. Normal operation must not continuously or recursively scan all project files. Exclusions, duplicate-event handling, self-event suppression and watcher-overflow recovery must be tested.
+- [ ] **Event-driven remote detection:** Receive GitHub branch/commit events through a secure authenticated notification path (for example, a webhook relay), validate and deduplicate deliveries, persist/retry queued events across offline periods, and update only affected branches. No continuous GitHub polling.
+- [ ] **Conflict and concurrency safety:** Use per-repository/branch operation locks; fast-forward only when preconditions are satisfied; preserve divergent/local work; pause and explain conflicts rather than resolving them automatically; provide a reliable resume path.
+- [ ] **Desktop experience:** Deliver a usable dashboard for repository/worktree status, operation previews, synchronization controls, settings, activity and notifications. Keep normal Git work compatible with GitHub Desktop; the user must not need to operate the Git CLI.
+- [ ] **Windows integration:** Provide a repeatable PowerShell-based install/upgrade/uninstall and startup integration, with clear prerequisites and no secrets embedded in scripts or configuration.
+- [ ] **Quality and release readiness:** Add automated unit and integration tests, isolated test repositories/remotes and CI. Validate critical flows on Windows with Git for Windows and GitHub Desktop. Document installation, recovery, limitations and troubleshooting. A feature is complete only when its relevant tests and safety cases pass.
+
+## Constraints and Non-goals
+
+- Python is the main application language; PowerShell is the Windows integration/bootstrap layer.
+- GitHub Desktop remains the primary Git interface. Git operations may run internally; the user should not need to type commands.
+- Use Git worktrees where they are appropriate; do not create redundant full clones for every branch by default.
+- Never lose or silently replace local work; never force-push; never auto-resolve conflicts; never auto-delete local worktrees or folders because a remote branch disappeared.
+- Do not continuously scan directories or poll GitHub during normal operation. Event-driven notification is the requirement; bounded recovery reconciliation is allowed after restart, reconnect or event overflow.
+- Do not store credentials in source control or plaintext configuration.
+- Do not trade test coverage, security, correctness, recovery or maintainability for speed.
+- Initial release is Windows-first. GitLab/other hosting providers, AI conflict resolution, a general plugin marketplace and other speculative extensions are outside the required first release unless explicitly promoted later.
+- UI toolkit, webhook-relay hosting, exact batching defaults and other implementation choices remain open until validated.
+
+## Validation
+
+- Unit tests cover command construction/validation, parsing, path handling, batching/debounce, event deduplication, lock behaviour, state transitions and conflict decisions.
+- Integration tests use temporary local repositories and bare remotes to exercise branch/worktree creation, fetch, fast-forward, push, divergence, dirty worktrees, deleted branches, interrupted operations and recovery.
+- Event tests demonstrate that local edits are noticed without periodic full-tree scans; overflow/restart/reconnect recovery is bounded and does not lose pending work.
+- Remote-event tests cover signature/authentication failure, duplicate and out-of-order deliveries, retry, offline queue persistence and targeted branch reconciliation without polling.
+- Safety tests prove that uncommitted work and divergent remote/local commits are preserved and that no code path force-pushes, resets or automatically deletes user data.
+- Windows end-to-end validation covers installation, startup, notifications and GitHub Desktop opening/recognition of managed worktrees.
+- CI results must be tied to the exact commit under review. Report unrun or platform-specific checks as unverified, not passed.
+
+## Progress
+
+- [x] Uploaded product brief inspected and consolidated into this repository's project direction.
+- [x] Existing GitHub repository inspected; initial branch and pull-request state verified.
+- [x] Dedicated `development` branch established without changing `main`.
+- [ ] Architecture and safety contract refined into an implementation-ready design.
+- [ ] First tested Git/worktree foundation implemented.
+
+## Current Checkpoint
+
+- Repository: `harinandan31415-hub/Git-Branch-Manager`
+- Working branch: `development`
+- Starting code checkpoint: `de8f3d7ec933a0af4fb5374bcee3f82fbef0e5141e64a2e1c84affe68a43a8c7` (initial README-only commit; goal/context bootstrap is being recorded now).
+- `main` is preserved at the same initial commit.
+- No pull requests exist. No workflow runs or commit status checks were returned for the starting commit.
+- No implementation code or automated tests exist yet.
+
+## Next Action
+
+Define and implement the smallest safe, testable Git adapter and worktree-management vertical slice using isolated temporary repositories. First lock down supported Git version/capability discovery, command execution and structured errors, clean/dirty/diverged preconditions, and branch/worktree invariants; then test repository registration and worktree creation without modifying the user's real projects.
+
+## Change History
+
+- 2026-12-29 — Initial project goal created from the uploaded Git Branch Manager brief. Established Python core + PowerShell Windows integration, GitHub Desktop-first operation, event-driven bidirectional synchronization and explicit safety/test requirements.
