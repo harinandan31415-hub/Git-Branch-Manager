@@ -105,6 +105,10 @@ class RepositoryRegistryTests(unittest.TestCase):
         result = self.registry.discover(root)
         self.assertEqual(len(result.repositories), 1)
         self.assertEqual(len(result.repositories[0].worktree_paths), 2)
+        self.assertEqual(
+            set(result.repositories[0].worktree_paths),
+            {main.resolve(), linked.resolve()},
+        )
         self.assertEqual(result.repositories[0].common_git_dir, self.registry.register(main).repository.common_git_dir)
 
     def test_discovery_does_not_follow_directory_symlinks(self) -> None:
