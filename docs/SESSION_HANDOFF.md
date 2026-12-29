@@ -11,7 +11,8 @@
 - `main` is preserved; do not make implementation or context commits there.
 - Initial commit before project setup: `de8f3d7ec933a0af4fb5374bcee3f82fbef0e5141e64a2e1c84affe68a43a8c7`
 - Goal/context bootstrap checkpoint: `c1a8931dc429ca64482f99b958c8772a2107286e1ba63494f3e72e6617f02813` (documentation-only)
-- Latest code checkpoint: `6b4ad5d67108c7e1eac40fab09936db9c413d0fff13ec80fe4dba67cc005019f`
+- Latest code checkpoint: `39a9149151a2f729f609de0b4e2790c93764503956130c61063317989a959251` (`feat: add safe repository registration and discovery`)
+- Previous code checkpoint: `6b4ad5d67108c7e1eac40fab09936db9c413d0fff13ec80fe4dba67cc005019f`
 
 ## Product direction established
 
@@ -48,14 +49,15 @@ The project is a Windows-first, multi-repository Git/worktree manager with safe 
 - Established `AI_CONTEXT.md`, `docs/ACTIVE_GOAL.md` and this handoff as durable project context in documentation-only commits beginning at `c1a8931dc429ca64482f99b958c8772a2107286e1ba63494f3e72e6617f02813` on `development`.
 - Added `docs/ARCHITECTURE.md` with module boundaries, sync safety policy, event delivery model, threat/safety constraints and unresolved design choices.
 - Added the Python package foundation: `GitRunner` and `WorktreeManager`, plus 31 tests in isolated temporary repositories.
+- Added `RepositoryRegistry` backed by SQLite: explicit registration, schema versioning, stable IDs, common-Git-directory deduplication, metadata-only unregistering and explicit bounded Projects-root discovery. Discovery skips symlinks, stops at repository boundaries, supports ignored directories and reports scan limits/issues.
 - Added project metadata, README, ignore/line-ending rules and a GitHub Actions matrix for Ubuntu/Windows × Python 3.11, 3.12 and 3.13.
-- Local validation: all 31 `unittest` tests passed using Python 3.13.5 and Git 2.47.3 on Linux; `compileall` passed; a wheel built successfully.
-- GitHub Actions run `52562483543` targeted the exact code SHA `6b4ad5d67108c7e1eac40fab09936db9c413d0fff13ec80fe4dba67cc005019f` and failed before executing steps. All six jobs have empty step lists and `runner_id=0`; logs are unavailable. This is not evidence of test failures, and Windows validation remains unverified.
+- Local validation at code checkpoint `39a9149`: all 45 `unittest` tests passed using Python 3.13.5 and Git 2.47.3 on Linux with `ResourceWarning` promoted to errors; `compileall` passed; the `git_branch_manager-0.1.0` wheel built successfully.
+- GitHub Actions run `52562483543` targeted code SHA `6b4ad5d...` and failed before executing steps: all six matrix jobs had empty step lists and `runner_id=0`; logs were unavailable. This is not evidence of test failures. A new run `52564204385` was queued for code SHA `39a9149...` at the last check; wait for actual runner execution before treating CI as validated.
 
 ## Current state and blockers
 
-- The first package and tests are now committed, but the application is still only a core library foundation. Repository registration, sync services, event processing, desktop UI and installation are not implemented yet.
-- No active PR exists. Hosted CI is configured but currently blocked before runner assignment; inspect repository Actions settings/usage or retry hosted jobs once runner provisioning is available.
+- The Git adapter, worktree manager and repository-registry core are committed; the application is still a core library foundation. Branch-status/sync planning, sync execution, event processing, desktop UI and installation are not implemented yet.
+- No active PR exists. Hosted CI is configured. The first run had no runner assigned; a later run for the registry commit was queued, so hosted test execution remains pending/unverified.
 - Git installation details, minimum supported Git version, UI toolkit, exact batching defaults and remote webhook-relay hosting are not yet validated.
 - The event-driven remote path will need a secure, reachable relay or a verified alternative. Do not claim the no-polling remote sync requirement is met by a local-only watcher.
 
@@ -63,13 +65,14 @@ The project is a Windows-first, multi-repository Git/worktree manager with safe 
 
 - Repository metadata, default branch, root contents, branch list, pull-request search and commit history were inspected through GitHub.
 - The new `development` branch was created from the exact starting `main` SHA and `main` has remained untouched.
-- 31 local tests passed against disposable repositories with Python 3.13.5 and Git 2.47.3 on Linux.
-- Python bytecode compilation and wheel build passed.
-- CI workflow YAML was recognized by GitHub and the run was created for the new code SHA. All six jobs failed before steps started with no runner assigned; no test execution occurred in Actions.
+- 45 local unit/integration tests passed against disposable repositories with Python 3.13.5 and Git 2.47.3 on Linux, with `ResourceWarning` treated as an error.
+- `python -m compileall -q src tests` passed, and a package wheel was built.
+- The five registry feature files were fetched back from GitHub; every fetched blob SHA matched the locally intended blob SHA.
+- CI workflow YAML was recognized by GitHub. The earlier run failed before runner assignment; the latest run for the registry commit was queued when last checked. No hosted test result is yet confirmed.
 
 ## Next action
 
-Implement the repository registry with SQLite, explicit registration, common-Git-dir deduplication and safe opt-in discovery below a configured Projects root. Discovery must not follow symlinks or recurse into a repository once found; unregistering must remove only registry metadata. Add isolated tests for existing repo registration, duplicate linked worktrees, invalid paths, discovery bounds and data preservation. Separately investigate why hosted Actions jobs receive no runner; do not weaken CI coverage.
+Build the read-only repository/branch status and sync-preview layer. For each registered repository, report worktrees, checked-out branch, working-tree dirty state, upstream, ahead/behind counts and divergence. Produce a deterministic per-branch sync eligibility plan without changing branch refs or worktree files. Test against disposable repositories and local bare remotes for clean/dirty, ahead-only, behind-only, divergence and missing-upstream states. Continue investigating hosted Actions runner availability without weakening the CI matrix.
 
 ## Resume instruction
 
