@@ -13,6 +13,15 @@ from .registry import (
     DiscoveredRepository, DiscoveryIssue, DiscoveryResult, RegisterResult,
     RegistryError, RepositoryRecord, RepositoryRegistry,
 )
+from .status import (
+    RepositoryStatus,
+    RepositoryStatusService,
+    SyncAction,
+    SyncPlan,
+    SyncPlanItem,
+    SyncPlanner,
+    WorktreeStatus,
+)
 
 __all__ = [
     "GitCommandError",
@@ -32,4 +41,11 @@ __all__ = [
     "RegistryError",
     "RepositoryRecord",
     "RepositoryRegistry",
+    "RepositoryStatus",
+    "RepositoryStatusService",
+    "SyncAction",
+    "SyncPlan",
+    "SyncPlanItem",
+    "SyncPlanner",
+    "WorktreeStatus",
 ]
