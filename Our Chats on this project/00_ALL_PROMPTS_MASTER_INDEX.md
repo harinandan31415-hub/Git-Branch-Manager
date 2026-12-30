@@ -1,9 +1,9 @@
 ---
-indexed_pdfs: 13
+indexed_pdfs: 14
 canon_lore_files: 0
-canon_story_files: 13
+canon_story_files: 14
 craft_guide_files: 0
-total_p1_prompts: 40
+total_p1_prompts: 42
 rule: "Compact routing map to verbatim .md transcripts. P1=Authoritative Canon, P2=Subordinate AI Elaboration. Higher-numbered Canon Lore supersedes lower on conflicts; cross-check Retcon Audit.md. Craft Guides are non-canon."
 ---
 
@@ -61,3 +61,7 @@ Turns: T1 [p.1]: Workflow Manager Lets continue our work on Git Branch W Manager
 ### Git Branch Manager 12.md (Git Branch Manager 12.pdf) | 4p | 2 P1/2 P2 | 675w (~783 tok)
 Entities: Windows, Git Branch Manager, GitHub Actions, Success, Workflow Manager Let's
 Turns: T1 [p.1]: Workflow Manager Let's continue with Git Branch Manager W FAST.... | T2 [p.3]: Could you test if Github Actions is available now?
+
+### Git Branch Manager 13.md (Git Branch Manager 13.pdf) | 5p | 2 P1/2 P2 | 787w (~928 tok)
+Entities: Python, Windows, Git Branch Manager, SQLite, Ubuntu, Workflow Manager Lets
+Turns: T1 [p.1]: Workflow Manager Lets continue work on Git Branch Manager W and... | T2 [p.2]: Lets continue our work fast! You can use the hosted Windows...
