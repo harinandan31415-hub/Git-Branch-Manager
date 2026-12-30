@@ -9,6 +9,15 @@ from .git import (
     GitUnavailableError,
 )
 from .worktrees import (BranchInventory, LocalBranchInfo, RemoteBranchInfo, SymbolicRemoteHead, WorktreeAddResult, WorktreeInfo, WorktreeManager, WorktreeSafetyError)
+from .remote_branches import (
+    AdvertisedRemoteBranch,
+    RemoteBranchChange,
+    RemoteBranchClassification,
+    RemoteBranchInspection,
+    RemoteBranchInspectionError,
+    RemoteBranchInspector,
+    RemoteBranchRenameHint,
+)
 from .registry import (
     DiscoveredRepository, DiscoveryIssue, DiscoveryResult, RegisterResult,
     RegistryError, RepositoryRecord, RepositoryRegistry,
@@ -51,6 +60,13 @@ __all__ = [
     "WorktreeInfo",
     "WorktreeManager",
     "WorktreeSafetyError",
+    "AdvertisedRemoteBranch",
+    "RemoteBranchChange",
+    "RemoteBranchClassification",
+    "RemoteBranchInspection",
+    "RemoteBranchInspectionError",
+    "RemoteBranchInspector",
+    "RemoteBranchRenameHint",
     "DiscoveredRepository",
     "DiscoveryIssue",
     "DiscoveryResult",
