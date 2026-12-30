@@ -56,6 +56,19 @@ class RepositoryStatusTests(unittest.TestCase):
         self.assertEqual(len(plan.items), 1)
         return plan.items[0].action
 
+    def test_status_and_sync_preview_capture_exact_commit_ids(self) -> None:
+        status = self._single()
+        local_head = git(self.repository, "rev-parse", "HEAD")
+        upstream_head = git(self.repository, "rev-parse", "refs/remotes/origin/main")
+
+        self.assertEqual(status.head, local_head)
+        self.assertEqual(status.upstream_head, upstream_head)
+
+        plan = self.planner.build(self.service.collect())
+        self.assertEqual(len(plan.items), 1)
+        self.assertEqual(plan.items[0].head, local_head)
+        self.assertEqual(plan.items[0].upstream_head, upstream_head)
+
     def test_reports_clean_up_to_date_branch(self) -> None:
         status = self._single()
         self.assertEqual(status.worktree.branch, "main")
