@@ -14,7 +14,7 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 - [x] **Repository onboarding core:** Register existing local repositories without replacing them, explicitly discover repositories under a configured Projects root, deduplicate linked worktrees by shared Git common directory, and remove registrations without deleting any repository/worktree files. Desktop onboarding UI and health monitoring remain part of the separate desktop milestone.
 - [x] **Read-only status and sync preview:** Enumerate registered worktrees; report dirty state, upstream and local ahead/behind counts; verify fast-forward ancestry; and create a deterministic non-mutating preview. The service uses cached refs only and does not fetch, push, pull or edit worktree state.
 - [x] **Single-worktree guarded sync execution:** Explicitly refresh one configured upstream, revalidate the approved action under a cross-process branch lock, push the reviewed commit normally or fast-forward with `--ff-only`, and refuse unsafe/stale states. This does not complete bulk synchronization.
-- [ ] **Branch/worktree management:** Discover remote/local branches; create missing worktrees; report current branch, path and tracking state; identify new, deleted and renamed remote branches; make potentially destructive cleanup review-only. Cached local/remote branch inventory and read-only advertised-branch inspection are implemented. Reviewed creation from an exact cached remote-tracking ref is implemented and covered by 12 Git-backed tests. User-reported Windows validation after the test-only path-assertion correction: focused creation suite **12 passed in 94.57s**; both remote suites **22 passed, 5 subtests passed in 143.89s**; full suite **121 passed, 1 skipped, 9 subtests passed in 427.99s**; `compileall -q src tests` completed successfully. The only skip is the existing Windows directory-symlink privilege limitation (`WinError 1314`). Read-only lifecycle review reporting has been implemented and exported, with six Git-backed tests; final Windows validation remains pending after correction of the permission-test mock. No cleanup/delete/prune behavior is implemented; deletion/pruning stay out of scope.
+- [x] **Branch/worktree management:** Discover local and cached remote branches; report full refs, commit IDs, upstreams and exact worktree paths; separately inspect advertised remote heads; surface new/updated/no-longer-advertised branches and cautious possible-rename hints; preview and create a worktree from an exact cached remote-tracking object ID; and report prunable, missing, non-directory, detached, locked and unattached-branch states for review. No automatic cleanup/delete/prune behavior exists. Windows validation on 2026-12-30: lifecycle-review tests **6 passed in 16.00s**; full suite **127 passed, 1 skipped, 9 subtests passed in 497.33s**; `python -m compileall -q src tests` succeeded. The sole skip is `tests/test_registry.py:114`, where Windows denied directory-symlink creation with `WinError 1314`.
 - [ ] **Safe bulk operations:** Provide previewable fetch, status, safe update and push operations across selected/all repositories and branches, with per-branch results. Never force-push, silently overwrite uncommitted work or overwrite remote commits.
 - [ ] **Useful status and diagnostics:** Report dirty/clean state, ahead/behind counts, divergence, conflicts, stale/orphaned worktrees, missing remotes and actionable error reasons.
 - [ ] **Configurable synchronization modes:** Support manual mode, push-after-manual-commit mode and full-auto mode. Full-auto must batch distinct changed files using configurable quiet/debounce periods and thresholds before creating a commit and pushing; it must not commit each raw filesystem notification independently.
@@ -75,41 +75,34 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 - [ ] Architecture and safety contract refined into an implementation-ready design.
 - [x] First Git/worktree foundation implemented and tested locally: 31 unit/integration tests passed on Python 3.13.5 + Git 2.47.3; package wheel built.
 - [x] SQLite repository registry core implemented and tested: explicit registration, persistence, linked-worktree deduplication, bounded discovery, symlink avoidance and metadata-only unregister. Total local suite at that earlier checkpoint: 45 passing tests with ResourceWarning treated as an error; package wheel rebuilt.
-- [ ] Safe bulk operations — first vertical slice implemented: durable SQLite batch/item journal, selected push/fast-forward execution, a separate fetch-only batch path and conservative interruption recovery. User-reported Windows validation after the path-test fixes: 99 passed, 1 skipped (directory symlink test unavailable because Windows returned `WinError 1314` for the test account). The full broader milestone remains open pending Windows end-to-end validation and remaining bulk coverage.
-- [ ] Branch/worktree management — read-only inventory is implemented in `WorktreeManager.inventory_branches()`, covering local and cached remote refs, upstreams, worktree paths, unattached local branches and symbolic remote HEAD metadata. `RemoteBranchInspector` compares successful live advertisements with cached refs without mutation. `RemoteWorktreeCoordinator` previews and creates a local worktree from the exact cached remote-tracking object ID, sets its upstream and verifies the path, branch, HEAD and upstream. Its failure type reports partial state and does not automatically clean it up. The remote-worktree slice has passed user-reported Windows validation: 12 focused tests; 22 combined remote tests / 5 subtests; and the full suite at 121 passed / 1 environment-limited skip / 9 subtests, with `compileall` successful. Cleanup review remains review-only and no deletion/pruning is in scope.
-
-- [ ] Read-only lifecycle review projection — implemented in `src/git_branch_manager/lifecycle_review.py`, exported from the package, with six focused Git-backed tests. In the byte-verified Linux snapshot, all six tests passed and source/test compilation succeeded. Full package suite and Windows validation of this slice remain outstanding; no cleanup/delete/prune operations were added.
+- [ ] Safe bulk operations — first vertical slice implemented: durable SQLite batch/item journal, selected push/fast-forward execution, separate fetch-only batch path and conservative interruption recovery. User-reported Windows validation has passed; the broader milestone remains open for stronger end-to-end coverage, multi-repository selection/diagnostics and full release validation.
+- [x] Branch/worktree management — cached inventory, live advertised-branch comparison, reviewed exact-OID remote worktree creation and read-only lifecycle review are implemented. Latest full Windows suite: 127 passed, 1 environment-limited skip, 9 subtests; compileall succeeded. No deletion/pruning API is present.
+- [x] Read-only lifecycle review projection — implemented in `src/git_branch_manager/lifecycle_review.py`, publicly exported, with six focused Git-backed tests. User-reported Windows focused result: **6 passed in 16.00s**; full suite: **127 passed, 1 skipped, 9 subtests passed in 497.33s**. Compileall succeeded. The skip is the existing directory-symlink permission limitation (`WinError 1314`).
 
 ## Current Checkpoint
 
 - Repository: **harinandan31415-hub/Git-Branch-Manager**.
 - Active branch: **development**; preserve `main` as the read-only conversation-archive branch.
-- Latest code/test commit: **ec06e032e68f7d21e143821433e7304cac3ac01c621c2364648c97f9609e7329** (`test: avoid recursive stat mock in lifecycle permission test [skip ci]`). Documentation commits will follow on `development`.
-- Lifecycle review implementation: `553113dc099a81f09a5fe52769cb83545ce1c62cf4fd5c55df1ab67d2657610a`; original test implementation: `e725f4362f2a6ad17f6789e8ac3d1a08319277f1279983a5b19cdd5898e684ab`; public API export: `34317236cfdfb9ecd3f4d24d684fb567b57b987edf71b3dd8622a19d2d2c0480`.
-- Prior Windows path assertion correction: `1c301b3f0db2726a4dd6e57cdc4378c11271f256b3bd13d262ccaee45aa35f58`. The user's rerun found a recursion bug in its permission-test mock: `Path.samefile()` calls `Path.stat()`, which the mock had patched and then called `samefile()` again.
-- Latest user-reported Windows results against the prior test commit:
-  - Focused lifecycle tests: **5 passed, 1 failed in 18.94s**.
-  - Full suite: **126 passed, 1 failed, 1 skipped, 9 subtests passed in 551.34s**.
+- Latest verified `development` HEAD: **d3497d2d3d9ae07976b4f0ea436ee7e081f7f30abc83ceb81ed1d8acc433b3f1**.
+- Latest verified `main` HEAD: **46bf6a6229d3171943f8e913aea9b216ad2886558502ed16f5db823dfceb4586**; unchanged.
+- Branch/worktree management is now complete against its current scope: inventory, remote advertised-head review, exact-cached-OID worktree creation, and non-mutating lifecycle review. Cleanup remains review-only; no prune/delete API exists.
+- Latest user-reported Windows validation against `development` HEAD `d3497d2...`:
+  - `pytest -q tests/test_lifecycle_review.py`: **6 passed in 16.00s**.
+  - `pytest -q`: **127 passed, 1 skipped, 9 subtests passed in 497.33s**.
   - `python -m compileall -q src tests`: succeeded.
-  - The sole skip remains `tests/test_registry.py:114`, because Windows denied directory-symlink creation with `WinError 1314`.
-- Test-only correction in `ec06e032e68f7d21e143821433e7304cac3ac01c621c2364648c97f9609e7329`: compute filesystem-identity matches with `Path.samefile()` **before** patching `Path.stat()`; inside the mock compare precomputed normalized absolute path keys using `os.path.normcase(os.path.abspath(os.fspath(path)))`. The exception-path `samefile()` assertion remains outside the patch context. Verified GitHub test blob: `61d5f9de478b606ec7aeb1c303ba2d20a70ee73f1d6dd4fcb768d9a1f56aeb6a`.
-- No production source changed for either Windows path correction. The latest test correction has **not yet been rerun**. Keep lifecycle review pending Windows validation.
-- The earlier remote-worktree Windows validation (121 passed, 1 environment-limited skip, 9 subtests) applies only to that preceding feature, not lifecycle review.
-- `main` HEAD remains **46bf6a6229d3171943f8e913aea9b216ad2886558502ed16f5db823dfceb4586**. No open PRs were found at the last live check. GitHub Actions remains unavailable due to the user's exhausted usage limit; no workflows are to be triggered.
+  - The only skip is `tests/test_registry.py:114`: Windows denied directory-symlink creation with `WinError 1314`. No test failures remain in this run.
+- The recursion fix in test-only commit `ec06e032e68f7d21e143821433e7304cac3ac01c621c2364648c97f9609e7329` precomputes normalized path identity before patching `Path.stat()`; it does not call `samefile()` inside the patched method.
+- No open PRs were found. The last checked combined status and push-workflow results for `d3497d2...` were empty; that is not hosted CI evidence. GitHub Actions usage remains exhausted; do not trigger or rerun workflows.
+- New safety-audit finding for the next slice: `SyncCoordinator.execute()` rechecks that the refreshed plan still says PUSH or FAST_FORWARD, and the bulk API binds branch/upstream names, but `SyncPlanItem` currently does not carry the exact local HEAD and upstream object IDs. Therefore, an approved action can remain the same after either side advances, allowing execution to target a newer commit than the one shown in the original preview. Harden the approval contract by capturing both commit IDs in the read-only status/plan, requiring them for push/fast-forward execution, comparing them before and after the explicit fetch, and passing them through bulk execution. Do not implement a test-only weakening or accept action-name equality as sufficient.
+- Overall goal remains ACTIVE; bulk-sync expansion, event-driven local/remote processing, desktop UI, Windows installation and release readiness remain incomplete.
 
 ## Next Action
 
-1. In GitHub Desktop, select **Git Branch Manager**, confirm branch **development**, click **Fetch origin**, then **Pull origin**.
-2. Run the focused test first:
-   ```powershell
-   .\.venv\Scripts\python.exe -W error::ResourceWarning -m pytest -q tests/test_lifecycle_review.py
-   ```
-3. Only if the focused test passes, run the full suite:
-   ```powershell
-   .\.venv\Scripts\python.exe -W error::ResourceWarning -m pytest -q
-   ```
-4. Run compilation:
-   ```powershell
-   .\.venv\Scripts\python.exe -m compileall -q src tests
-   ```
-5. Record the exact outputs. Do not mark lifecycle review Windows-validated until these checks pass. Keep the overall goal ACTIVE; no cleanup/delete/prune operations are allowed. Do not trigger GitHub Actions while usage is exhausted.
+Implement **commit-bound synchronization approvals**:
+1. Add local HEAD and cached upstream HEAD object IDs to `WorktreeStatus` and immutable `SyncPlanItem`.
+2. Require callers to pass the exact previewed IDs to `SyncCoordinator.execute()`; reject a moved local HEAD or a changed upstream tip before performing push/fast-forward.
+3. After the one-branch fetch, reject if the advertised tracking ref advanced beyond the previewed upstream commit, even when the action classification remains unchanged.
+4. Carry both identities through `BulkSyncCoordinator` and the SQLite operation journal.
+5. Add Git-backed tests for a local commit added after preview, a cached remote commit changed after preview, and a remote tip that advances during execution. Preserve normal non-force push and fast-forward-only behaviour.
+6. Keep the test suite green; request the user's Windows rerun for the focused sync/bulk tests and full suite. Do not trigger GitHub Actions while usage is exhausted.
+
