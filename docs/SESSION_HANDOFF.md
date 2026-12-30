@@ -268,3 +268,56 @@ Obtain a supported exact checkout or byte-verified source snapshot without FileS
 - Follow-up documentation correction: moved the archive-policy decision note into the `Change History` section of `docs/ACTIVE_GOAL.md` in commit `769cd35d4cf27c161ac71921da42c680ef79ef93c3a01dd8c7d8905e5f22674d`; the active Next Action section now contains only the next action.
 
 - Final context-file audit found that the archive-section replacement had removed the adjacent tool-availability section from `AI_CONTEXT.md`. Restored the explicit GitHub Actions and FileSystem MCP restrictions in documentation-only commit `26e1b0c4a9939d8aab880edec5eda0136b1d3e3ec90b46bdce9dd2bd78553fac`. The archive policy and tool restrictions are both present again in the AI context; verified after the update.
+
+
+## Latest session update — 2026-12-30 (Windows validation completed)
+
+### Verified repository checkpoint
+
+- Repository: `harinandan31415-hub/Git-Branch-Manager`.
+- Active branch: `development`; preserve `main` as the read-only chat archive.
+- Live HEAD before this handoff update: `522d6bf2bd66ee66633a29e51954a2e906e444d1714e56daef6838379d65bc47`.
+- No open pull requests. Current HEAD combined statuses are empty and no push-event workflow runs were found. Do not interpret empty status/run lists as passing CI.
+- GitHub Actions remains unavailable by explicit user instruction; no workflow was triggered. FileSystem MCP remains prohibited and unused.
+
+### Windows validation reported by the user
+
+- The two focused regressions passed: `2 passed in 7.01s`.
+- Full suite: `99 passed, 1 skipped, 4 subtests passed in 147.44s`.
+- The only skipped test is the directory-symlink discovery test. Windows returned `WinError 1314` because the account lacks the required privilege to create the test symlink. This is an environment-limited skip, not a product test failure.
+- `python -m compileall -q src tests` completed without errors.
+- `python -m build` successfully produced both the source distribution `git_branch_manager-0.1.0.tar.gz` and wheel `git_branch_manager-0.1.0-py3-none-any.whl`.
+- Package build and compilation were run before the final test-only edits; no application source code changed in those edits.
+
+### Root cause and changes
+
+- Both original Windows failures were false negatives caused by comparing Windows 8.3 short-path spellings to long-path spellings with direct `Path == Path`.
+- The diagnostic confirmed `Path.resolve()` and `os.path.samefile()` identify the expected and actual paths as the same filesystem object.
+- The locked worktree was already included in the plan and correctly classified `REVIEW`.
+- The dirty worktree was already included in the fetch-only preview; the path equality filter in the test incorrectly selected zero items.
+- The net diff from the pre-fix HEAD contains only:
+  - `tests/test_status.py`: use `Path.samefile()` when locating the locked worktree plan item.
+  - `tests/test_sync.py`: use `Path.samefile()` when selecting the worktree for the dirty fetch-only regression.
+- No production code was changed. The focused tests and complete Windows suite passed after the fix was pulled.
+
+### Code and documentation checkpoint
+
+- Latest committed fix HEAD: `522d6bf2bd66ee66633a29e51954a2e906e444d1714e56daef6838379d65bc47`.
+- Latest implementation checkpoint remains Branch Inventory v1 at `940bedfc095067986d0aadbc7c3a66b38946857c7ee45f52295758c47188dafa`.
+- The two test fixes are test-only; the commits between the code checkpoint and the current HEAD include existing documentation-only commits.
+- The explicit read-only remote advertised-branch inspection contract is already recorded in `docs/ARCHITECTURE.md`.
+
+### Next action
+
+Implement the separate read-only remote advertised-branch inspection, following `docs/ARCHITECTURE.md` exactly:
+
+1. Accept a configured remote name only and resolve it against `git remote`.
+2. Invoke `git ls-remote --heads <remote-name>` through `GitRunner`; do not fetch or mutate refs.
+3. Add typed advertised-branch and inspection-result/classification records.
+4. Distinguish successful empty output from authentication, transport and timeout errors; reject malformed/duplicate/out-of-scope records atomically.
+5. Compare advertised heads with cached remote-tracking refs and classify unchanged, new, updated and no-longer-advertised branches.
+6. Emit a possible rename hint only for a unique same-remote/same-tip pair; keep it review-only.
+7. Add local bare-remote tests for all cases and prove refs, HEAD, index and files remain unchanged.
+8. Keep deletion, pruning, retargeting and automatic worktree creation out of scope.
+
+Do not trigger GitHub Actions while usage is exhausted. Do not use FileSystem MCP. Keep the overall project goal ACTIVE; the reported Windows tests/build do not complete the full application or Windows end-to-end milestones.
