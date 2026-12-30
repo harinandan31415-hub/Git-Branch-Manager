@@ -39,6 +39,9 @@ class LocalBranchInfo:
     commit: str
     upstream: str | None
     worktree_paths: tuple[Path, ...]
+    configured_remote: str | None = None
+    configured_merge_ref: str | None = None
+    expected_upstream_ref: str | None = None
 
     @property
     def checked_out(self) -> bool:
@@ -74,6 +77,7 @@ class BranchInventory:
     remote_branches: tuple[RemoteBranchInfo, ...]
     symbolic_remote_heads: tuple[SymbolicRemoteHead, ...]
     worktrees: tuple[WorktreeInfo, ...]
+    configured_remotes: tuple[str, ...] = ()
 
 
 class WorktreeManager:
@@ -145,10 +149,26 @@ class WorktreeManager:
             ["remote"],
             cwd=self.repository,
         ).stdout.splitlines()
-        remote_names = sorted(
+        configured_remotes = tuple(sorted(
             {name.strip() for name in configured_remotes if name.strip()},
+            key=lambda name: (name.casefold(), name),
+        ))
+        remote_names = sorted(
+            configured_remotes,
             key=lambda name: (-len(name), name.casefold(), name),
         )
+        fetch_refspecs: dict[str, tuple[str, ...]] = {}
+        for remote_name in remote_names:
+            result = self.runner.run(
+                ["config", "--get-all", f'remote."{remote_name}".fetch'],
+                cwd=self.repository,
+                check=False,
+            )
+            if result.returncode not in (0, 1):
+                raise GitCommandError(result)
+            fetch_refspecs[remote_name] = tuple(
+                line.strip() for line in result.stdout.splitlines() if line.strip()
+            )
 
         worktrees = tuple(sorted(self.list(), key=lambda item: str(item.path).casefold()))
         paths_by_branch: dict[str, list[Path]] = {}
@@ -196,6 +216,13 @@ class WorktreeManager:
                 if symref:
                     raise GitError(f"Unexpected symbolic local branch ref: {ref!r}")
                 name = ref.removeprefix("refs/heads/")
+                configured_remote = self._config_value(f'branch."{name}".remote')
+                configured_merge_ref = self._config_value(f'branch."{name}".merge')
+                expected_upstream_ref = self._map_fetch_ref(
+                    configured_remote,
+                    configured_merge_ref,
+                    fetch_refspecs.get(configured_remote or "", ()),
+                )
                 local_branches.append(LocalBranchInfo(
                     name=name,
                     ref=ref,
@@ -205,6 +232,9 @@ class WorktreeManager:
                         paths_by_branch.get(name, ()),
                         key=lambda item: str(item).casefold(),
                     )),
+                    configured_remote=configured_remote,
+                    configured_merge_ref=configured_merge_ref,
+                    expected_upstream_ref=expected_upstream_ref,
                 ))
                 continue
 
@@ -238,7 +268,50 @@ class WorktreeManager:
             remote_branches=tuple(remote_branches),
             symbolic_remote_heads=tuple(symbolic_heads),
             worktrees=worktrees,
+            configured_remotes=configured_remotes,
         )
+
+    def _config_value(self, key: str) -> str | None:
+        """Read one local config value without treating absence as an error."""
+        result = self.runner.run(
+            ["config", "--get", key],
+            cwd=self.repository,
+            check=False,
+        )
+        if result.returncode == 1:
+            return None
+        if result.returncode != 0:
+            raise GitCommandError(result)
+        value = result.stdout.strip()
+        return value or None
+
+    @staticmethod
+    def _map_fetch_ref(
+        remote: str | None,
+        merge_ref: str | None,
+        refspecs: tuple[str, ...],
+    ) -> str | None:
+        """Map branch.<name>.merge through one unambiguous positive fetch refspec."""
+        if not remote or not merge_ref:
+            return None
+        if remote == ".":
+            return merge_ref
+        mapped: set[str] = set()
+        for raw in refspecs:
+            spec = raw.removeprefix("+")
+            if spec.startswith("^") or ":" not in spec:
+                continue
+            source, destination = spec.split(":", 1)
+            if not source or not destination:
+                continue
+            if source.count("*") == 1 and destination.count("*") == 1:
+                prefix, suffix = source.split("*", 1)
+                if merge_ref.startswith(prefix) and merge_ref.endswith(suffix):
+                    middle = merge_ref[len(prefix):len(merge_ref) - len(suffix) if suffix else None]
+                    mapped.add(destination.replace("*", middle, 1))
+            elif "*" not in source and source == merge_ref and "*" not in destination:
+                mapped.add(destination)
+        return next(iter(mapped)) if len(mapped) == 1 else None
 
     def add_existing_branch(
         self,

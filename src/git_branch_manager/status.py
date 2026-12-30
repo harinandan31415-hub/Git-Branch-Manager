@@ -13,7 +13,19 @@ from typing import Iterable
 
 from .git import GitError, GitRunner
 from .registry import RepositoryRecord, RepositoryRegistry
-from .worktrees import WorktreeInfo, WorktreeManager
+from .worktrees import BranchInventory, LocalBranchInfo, WorktreeInfo, WorktreeManager
+
+
+class UpstreamAvailability(str, Enum):
+    """Typed state of the configured upstream relationship in the local cache."""
+
+    NOT_APPLICABLE = "not_applicable"
+    NOT_CONFIGURED = "not_configured"
+    AVAILABLE = "available"
+    REMOTE_MISSING = "remote_missing"
+    TRACKING_REF_MISSING = "tracking_ref_missing"
+    TRACKING_REF_UNMAPPED = "tracking_ref_unmapped"
+    RESOLUTION_ERROR = "resolution_error"
 
 
 class SyncAction(str, Enum):
@@ -40,6 +52,9 @@ class WorktreeStatus:
     error: str | None = None
     head: str | None = None
     upstream_head: str | None = None
+    upstream_availability: UpstreamAvailability = UpstreamAvailability.NOT_CONFIGURED
+    configured_remote: str | None = None
+    configured_upstream_ref: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,6 +64,7 @@ class RepositoryStatus:
     repository: RepositoryRecord
     worktrees: tuple[WorktreeStatus, ...]
     error: str | None = None
+    inventory: BranchInventory | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,22 +116,53 @@ class RepositoryStatusService:
         self.runner = runner or GitRunner()
 
     def collect(self) -> tuple[RepositoryStatus, ...]:
-        """Inspect registered repositories in stable order; never scan their files."""
+        """Inspect registered repositories in stable order using one inventory each."""
         reports: list[RepositoryStatus] = []
         for repository in self.registry.list():
             try:
                 manager = WorktreeManager(repository.path, runner=self.runner)
-                worktrees = sorted(manager.list(), key=lambda item: str(item.path).casefold())
-                statuses = tuple(self._inspect_worktree(item) for item in worktrees)
-                reports.append(RepositoryStatus(repository, statuses))
+                inventory = manager.inventory_branches()
+                reports.append(self.collect_inventory(repository, inventory))
             except (GitError, OSError) as exc:
                 reports.append(RepositoryStatus(repository, (), error=str(exc)))
         return tuple(reports)
 
-    def _inspect_worktree(self, worktree: WorktreeInfo) -> WorktreeStatus:
+    def collect_inventory(
+        self,
+        repository: RepositoryRecord,
+        inventory: BranchInventory,
+    ) -> RepositoryStatus:
+        """Build status from an already captured inventory; no rediscovery occurs."""
+        branches = {item.name: item for item in inventory.local_branches}
+        cached_refs = {
+            *(item.ref for item in inventory.local_branches),
+            *(item.ref for item in inventory.remote_branches),
+        }
+        statuses = tuple(
+            self._inspect_worktree(
+                worktree,
+                branches.get(worktree.branch) if worktree.branch is not None else None,
+                configured_remotes=inventory.configured_remotes,
+                cached_refs=cached_refs,
+            )
+            for worktree in sorted(inventory.worktrees, key=lambda item: str(item.path).casefold())
+        )
+        return RepositoryStatus(repository, statuses, inventory=inventory)
+
+    def _inspect_worktree(
+        self,
+        worktree: WorktreeInfo,
+        branch_info: LocalBranchInfo | None = None,
+        *,
+        configured_remotes: tuple[str, ...] = (),
+        cached_refs: set[str] | frozenset[str] = frozenset(),
+    ) -> WorktreeStatus:
         head = worktree.head
         if worktree.bare:
-            return WorktreeStatus(worktree, None, None, None, None, head=head)
+            return WorktreeStatus(
+                worktree, None, None, None, None, head=head,
+                upstream_availability=UpstreamAvailability.NOT_APPLICABLE,
+            )
 
         try:
             status_result = self.runner.run(
@@ -136,40 +183,72 @@ class RepositoryStatusService:
 
         # Detached HEAD has no branch-specific upstream to compare.
         if worktree.detached or worktree.branch is None:
-            return WorktreeStatus(worktree, dirty, None, None, None, head=head)
-
-        try:
-            upstream_result = self.runner.run(
-                ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"],
-                cwd=worktree.path,
-                check=False,
+            return WorktreeStatus(
+                worktree, dirty, None, None, None, head=head,
+                upstream_availability=UpstreamAvailability.NOT_APPLICABLE,
             )
-        except (GitError, OSError) as exc:
-            return WorktreeStatus(worktree, dirty, None, None, None, error=str(exc), head=head)
 
-        if upstream_result.returncode != 0:
-            # No configured/available upstream is a normal state, not a scan failure.
-            return WorktreeStatus(worktree, dirty, None, None, None, head=head)
-        upstream = upstream_result.stdout.strip() or None
-        if upstream is None:
-            return WorktreeStatus(worktree, dirty, None, None, None, head=head)
+        remote = branch_info.configured_remote if branch_info is not None else None
+        merge_ref = branch_info.configured_merge_ref if branch_info is not None else None
+        target_ref = branch_info.expected_upstream_ref if branch_info is not None else None
+        if remote is None and merge_ref is None:
+            return WorktreeStatus(
+                worktree, dirty, None, None, None, head=head,
+                upstream_availability=UpstreamAvailability.NOT_CONFIGURED,
+            )
+        if not remote or not merge_ref:
+            return WorktreeStatus(
+                worktree, dirty, None, None, None,
+                error="Git branch tracking configuration is incomplete.",
+                head=head,
+                upstream_availability=UpstreamAvailability.RESOLUTION_ERROR,
+                configured_remote=remote,
+                configured_upstream_ref=target_ref,
+            )
+        if remote != "." and remote not in configured_remotes:
+            label = target_ref.removeprefix("refs/remotes/") if target_ref else merge_ref
+            return WorktreeStatus(
+                worktree, dirty, label, None, None, head=head,
+                upstream_availability=UpstreamAvailability.REMOTE_MISSING,
+                configured_remote=remote,
+                configured_upstream_ref=target_ref,
+            )
+        if target_ref is None:
+            return WorktreeStatus(
+                worktree, dirty, None, None, None, head=head,
+                upstream_availability=UpstreamAvailability.TRACKING_REF_UNMAPPED,
+                configured_remote=remote,
+            )
+        upstream = target_ref.removeprefix("refs/remotes/")
+        if target_ref not in cached_refs:
+            return WorktreeStatus(
+                worktree, dirty, upstream, None, None, head=head,
+                upstream_availability=UpstreamAvailability.TRACKING_REF_MISSING,
+                configured_remote=remote,
+                configured_upstream_ref=target_ref,
+            )
 
         if not _is_object_id(head):
             return WorktreeStatus(
                 worktree, dirty, upstream, None, None,
                 error="Git did not report a full commit ID for the worktree HEAD.",
                 head=head,
+                upstream_availability=UpstreamAvailability.RESOLUTION_ERROR,
+                configured_remote=remote,
+                configured_upstream_ref=target_ref,
             )
 
         try:
             upstream_head_result = self.runner.run(
-                ["rev-parse", "--verify", "--quiet", "--end-of-options", "@{upstream}^{commit}"],
+                ["rev-parse", "--verify", "--quiet", "--end-of-options", f"{target_ref}^{{commit}}"],
                 cwd=worktree.path,
                 check=False,
             )
         except (GitError, OSError) as exc:
             return WorktreeStatus(
-                worktree, dirty, upstream, None, None, error=str(exc), head=head,
+                worktree, dirty, upstream, None, None, error=str(exc),
+                head=head, upstream_availability=UpstreamAvailability.RESOLUTION_ERROR,
+                configured_remote=remote, configured_upstream_ref=target_ref,
             )
 
         upstream_head = upstream_head_result.stdout.strip()
@@ -183,6 +262,9 @@ class RepositoryStatusService:
                 worktree, dirty, upstream, None, None,
                 error=f"Could not resolve the cached upstream commit: {detail}",
                 head=head,
+                upstream_availability=UpstreamAvailability.RESOLUTION_ERROR,
+                configured_remote=remote,
+                configured_upstream_ref=target_ref,
             )
 
         # Compare immutable object IDs so ahead/behind counts and the approval
@@ -197,6 +279,8 @@ class RepositoryStatusService:
             return WorktreeStatus(
                 worktree, dirty, upstream, None, None, error=str(exc),
                 head=head, upstream_head=upstream_head,
+                upstream_availability=UpstreamAvailability.RESOLUTION_ERROR,
+                configured_remote=remote, configured_upstream_ref=target_ref,
             )
 
         if counts_result.returncode != 0:
@@ -204,6 +288,8 @@ class RepositoryStatusService:
                 worktree, dirty, upstream, None, None,
                 error=_git_diagnostic(counts_result.stderr, counts_result.stdout, counts_result.returncode),
                 head=head, upstream_head=upstream_head,
+                upstream_availability=UpstreamAvailability.RESOLUTION_ERROR,
+                configured_remote=remote, configured_upstream_ref=target_ref,
             )
         counts = counts_result.stdout.split()
         if len(counts) != 2 or not all(part.isdecimal() for part in counts):
@@ -211,6 +297,8 @@ class RepositoryStatusService:
                 worktree, dirty, upstream, None, None,
                 error=f"Git returned unexpected ahead/behind counts: {counts_result.stdout.strip()!r}",
                 head=head, upstream_head=upstream_head,
+                upstream_availability=UpstreamAvailability.RESOLUTION_ERROR,
+                configured_remote=remote, configured_upstream_ref=target_ref,
             )
         ahead, behind = (int(part) for part in counts)
 
@@ -226,6 +314,8 @@ class RepositoryStatusService:
                 return WorktreeStatus(
                     worktree, dirty, upstream, ahead, behind, error=str(exc),
                     head=head, upstream_head=upstream_head,
+                    upstream_availability=UpstreamAvailability.RESOLUTION_ERROR,
+                    configured_remote=remote, configured_upstream_ref=target_ref,
                 )
             if ancestry_result.returncode == 0:
                 fast_forward_safe = True
@@ -236,11 +326,16 @@ class RepositoryStatusService:
                     worktree, dirty, upstream, ahead, behind,
                     error=_git_diagnostic(ancestry_result.stderr, ancestry_result.stdout, ancestry_result.returncode),
                     head=head, upstream_head=upstream_head,
+                    upstream_availability=UpstreamAvailability.RESOLUTION_ERROR,
+                    configured_remote=remote, configured_upstream_ref=target_ref,
                 )
 
         return WorktreeStatus(
             worktree, dirty, upstream, ahead, behind, fast_forward_safe,
             head=head, upstream_head=upstream_head,
+            upstream_availability=UpstreamAvailability.AVAILABLE,
+            configured_remote=remote,
+            configured_upstream_ref=target_ref,
         )
 
 
