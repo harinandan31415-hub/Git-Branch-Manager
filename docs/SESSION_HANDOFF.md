@@ -321,3 +321,6 @@ Implement the separate read-only remote advertised-branch inspection, following 
 8. Keep deletion, pruning, retargeting and automatic worktree creation out of scope.
 
 Do not trigger GitHub Actions while usage is exhausted. Do not use FileSystem MCP. Keep the overall project goal ACTIVE; the reported Windows tests/build do not complete the full application or Windows end-to-end milestones.
+
+
+- Repository state clarification after the documentation updates: `main` was verified at `9045fb8d32a354fce05062f94506f6dad49de6af7a22d1aeec3c7c6d9596b089` and remains read-only. The validated code/test checkpoint is `522d6bf2bd66ee66633a29e51954a2e906e444d1714e56daef6838379d65bc47`; subsequent commits `de06accf72d4c36c1235f1c5f5df1eb0ca75a939ef74dc8d466ecd451432798e` and `2bc9207e5155b4ed7c1b6485aefe100c5774d49a70b0c49f0c92a5a251a4eaf8` updated project goal/handoff documentation only. No source code changed after the validated test checkpoint.
