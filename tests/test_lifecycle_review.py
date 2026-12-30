@@ -81,7 +81,8 @@ class LifecycleReviewTests(unittest.TestCase):
         self.assertIn(WorktreeReviewKind.MISSING_PATH, kinds)
         prunable = next(finding for finding in record.findings if finding.kind is WorktreeReviewKind.PRUNABLE)
         self.assertEqual(prunable.reason, stale_info.prunable_reason)
-        self.assertEqual(record.worktree.path, stale_path)
+        # Git may report the long path spelling while tempfile returned an 8.3 alias.
+        self.assertEqual(record.worktree.path, stale_path.parent.resolve() / stale_path.name)
         self.assertEqual(record.worktree.head, stale_info.head)
         self.assertNotIn("feature/stale", {item.branch.name for item in result.attachable_branches})
 
@@ -95,8 +96,9 @@ class LifecycleReviewTests(unittest.TestCase):
         git(self.repository, "worktree", "add", "--detach", str(detached_path), "HEAD")
 
         result = self.reviewer.review()
-        locked = next(item for item in result.worktree_warnings if item.worktree.path == locked_path)
-        detached = next(item for item in result.worktree_warnings if item.worktree.path == detached_path)
+        # Compare filesystem identity: Windows can expose both long and 8.3 path spellings.
+        locked = next(item for item in result.worktree_warnings if item.worktree.path.samefile(locked_path))
+        detached = next(item for item in result.worktree_warnings if item.worktree.path.samefile(detached_path))
 
         self.assertIn(WorktreeReviewKind.LOCKED, {finding.kind for finding in locked.findings})
         locked_finding = next(f for f in locked.findings if f.kind is WorktreeReviewKind.LOCKED)
@@ -127,7 +129,8 @@ class LifecycleReviewTests(unittest.TestCase):
         original_stat = Path.stat
 
         def guarded_stat(path: Path, *args, **kwargs):
-            if path == target:
+            # Path equality is lexical; samefile also recognizes Windows 8.3 aliases.
+            if path.samefile(target):
                 raise PermissionError("access denied by test")
             return original_stat(path, *args, **kwargs)
 
@@ -136,7 +139,7 @@ class LifecycleReviewTests(unittest.TestCase):
         with patch.object(Path, "stat", guarded_stat):
             with self.assertRaises(WorktreeLifecycleReviewError) as raised:
                 self.reviewer.review()
-        self.assertEqual(raised.exception.path, target)
+        self.assertTrue(raised.exception.path.samefile(target))
         self.assertIn("access denied", raised.exception.detail)
 
     def test_review_uses_one_inventory_and_does_not_mutate_git_or_files(self) -> None:
