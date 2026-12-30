@@ -211,21 +211,14 @@ Read `AI_CONTEXT.md`, `docs/ACTIVE_GOAL.md` and this file. Verify live branch/HE
 - `main` HEAD at the live check: `b0604a4fbac142f615b6e4b372d683ddd35a22d4e524636ffbb7c5c50e369d08`. It contains the conversation archive folder; do not modify or merge it.
 - No open pull requests were found. For the pre-update `development` HEAD, combined status checks and push-event workflow runs were empty. No workflow was triggered during this session; these empty results are not passing CI evidence.
 
-### Mandatory archive review completed
+### Conversation archive reference reviewed — 2026-12-30
 
-The tree `main/Our Chats on this project/` was enumerated and every current session transcript was fetched and read:
-
-- `Git Branch Manager 0.md`
-- `Git Branch Manager 1.md`
-- `Git Branch Manager 2.md`
-- `Git Branch Manager 3.md`
-- `Git Branch Manager 4.md`
-- `Git Branch Manager 5.md`
-
-The folder also contains `00_ALL_PROMPTS_MASTER_INDEX.md`, but its heading and metadata identify it as a generic `MY STORY WORLD` index, not a reliable Git Branch Manager project index. Use the six actual project transcripts as the historical source and do not treat that unrelated index text as requirements.
-
-The archive confirms the durable product decisions: Python is the application/core language; PowerShell is limited to Windows bootstrap/integration; GitHub Desktop remains the user's primary Git interface; Git worktrees are preferred over redundant clones; synchronization must be safe and event-driven, without continuous recursive scanning or GitHub polling; local changes and remote events need reliable batching/queueing; conflicts, divergent histories and cleanup remain human-review operations. The more specific assistant proposals in archived turns are not requirements unless the user accepted them or they were carried into the current project documents/code.
-
+- Re-enumerated `main/Our Chats on this project/`; the folder currently contains `00_ALL_PROMPTS_MASTER_INDEX.md` and `Git Branch Manager 0.md` through `Git Branch Manager 5.md`.
+- Read the master index and `Git Branch Manager 0.md` as the primary historical references. The index is the compact navigation map; chat 0 contains the original request, foundational requirements, user preferences and early design discussion.
+- The user clarified that later numbered chats are mainly continuation prompts/checkpoints. They need not all be read in full on every resume. Consult a later transcript selectively when the index, a missing decision in current project records or a specific unresolved question makes it useful. Check new archive files to determine whether they add substantive information.
+- Current repository documents, live source and current user instructions remain the operational source of truth. Separate user decisions from assistant proposals in the archive.
+- The previous resume read all six numbered transcripts; the user has now clarified that repeating that full read is unnecessary by default.
+ 
 ### Tool availability — authoritative current restriction
 
 - The user confirms GitHub Actions usage is exhausted. Do not trigger, rerun or queue hosted workflows until the user explicitly confirms the allowance is restored. Keep workflow configuration intact and use `[skip ci]` on commits while restricted.
@@ -245,4 +238,13 @@ Find a supported exact-checkout execution route that does not use FileSystem MCP
 
 ### Resume instruction
 
-On every future resume, re-enumerate `main/Our Chats on this project/` and read all per-session `Git Branch Manager N.md` transcripts, including any newly uploaded files. Then read `AI_CONTEXT.md`, `docs/ACTIVE_GOAL.md` and this handoff; verify live `development` HEAD, `main` archive HEAD, PRs and read-only CI state. Never call FileSystem MCP or trigger Actions while the restrictions above remain active. Keep all project changes on `development`.
+On every future resume, re-enumerate `main/Our Chats on this project/`, read `00_ALL_PROMPTS_MASTER_INDEX.md` and `Git Branch Manager 0.md`, and consult later numbered transcripts only when a specific historical detail is needed. Then read `AI_CONTEXT.md`, `docs/ACTIVE_GOAL.md` and this handoff; verify live `development` HEAD, `main` archive HEAD, PR state and available CI status without triggering Actions. Never call FileSystem MCP while it remains in development. Keep all project changes on `development`.
+
+## Resume checkpoint — 2026-12-30 (archive workflow refinement and local execution blocker)
+
+- User refined the historical reference workflow: use `00_ALL_PROMPTS_MASTER_INDEX.md` plus `Git Branch Manager 0.md` as the main references. Later numbered chats are primarily continuation prompts and should be consulted selectively, not all read in full every time.
+- Read the current master index and `Git Branch Manager 0.md`; re-enumerated the archive directory and confirmed the later numbered files remain available for targeted lookup.
+- Updated `AI_CONTEXT.md` in documentation-only commit `576a71ece659217055e9f2c852ba2f5d3acf8a2d7595c00fd8bffc7de92252e5` and `docs/ACTIVE_GOAL.md` in documentation-only commit `a1ec2763005996b40f276da7655e43c59e00e13a1dce042270cb887c4dce4318`. This handoff correction is another documentation-only update.
+- Attempted to obtain an exact local `development` checkout through the supported container shell using Git clone. The environment could not resolve `github.com`; no checkout was created and no tests/builds were run. This is an environment/network limitation, not a repository failure.
+- FileSystem MCP remains prohibited because it is a custom MCP still under development. GitHub Actions remains prohibited while the user's usage limit is exhausted. No code was changed and no validation was claimed.
+- The next safe step remains obtaining an exact or byte-verified source snapshot through a supported execution route, then running the full unit/integration suite, `compileall` and package build. Read-only review of the remote-branch inspection design may continue meanwhile, but do not commit unvalidated code.
