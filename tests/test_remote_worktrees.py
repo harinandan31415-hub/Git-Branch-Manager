@@ -161,7 +161,7 @@ class RemoteWorktreeCoordinatorTests(unittest.TestCase):
         plan = self.preview()
         with patch.object(self.runner, "run", wraps=self.runner.run) as run:
             self.coordinator.execute(plan)
-        calls = [item.args[0] for item in run.call_args_list]
+        calls = [call.args[0] for call in run.call_args_list]
         self.assertFalse(any(args and args[0] in {"fetch", "remote-prune"} for args in calls))
 
 
