@@ -39,7 +39,10 @@ from .sync import (
     SyncSafetyError,
 )
 
-from .bulk import BulkSyncCoordinator, BulkSyncError, BulkSyncResult
+from .bulk import (
+    BulkSyncCoordinator, BulkSyncError, BulkSyncResult,
+    RecoveryItemResult, RecoveryOutcome, RecoveryReport,
+)
 from .journal import (
     JournalItem, OperationBatch, OperationBatchStatus, OperationItemStatus,
     OperationJournal, OperationJournalEntry, OperationJournalError,
@@ -121,6 +124,9 @@ __all__ = [
     "BulkSyncCoordinator",
     "BulkSyncError",
     "BulkSyncResult",
+    "RecoveryItemResult",
+    "RecoveryOutcome",
+    "RecoveryReport",
     "JournalItem",
     "OperationBatch",
     "OperationBatchStatus",

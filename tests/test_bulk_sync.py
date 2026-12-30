@@ -8,7 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from git_branch_manager.bulk import BulkSyncCoordinator, BulkSyncError
+from git_branch_manager.bulk import BulkSyncCoordinator, BulkSyncError, RecoveryOutcome
 from git_branch_manager.journal import (
     OperationBatchStatus, OperationItemStatus, OperationJournal, OperationJournalEntry,
 )
@@ -66,6 +66,11 @@ class FakeSyncCoordinator:
         self.resolved_repository_ids = {
             candidate.worktree_path: candidate.repository_id for candidate in items
         }
+        self.resolved_branches = {
+            candidate.worktree_path: candidate.branch for candidate in items
+        }
+        self.resolution_errors: dict[Path, Exception] = {}
+        self.lock_failures: set[str] = set()
         self.lock_calls: list[tuple[str, str]] = []
 
     def execute(
@@ -115,11 +120,18 @@ class FakeSyncCoordinator:
         )
 
     def _resolve_registered_worktree(self, path: Path):
-        return (SimpleNamespace(id=self.resolved_repository_ids[path]), None, None)
+        error = self.resolution_errors.get(path)
+        if error is not None:
+            raise error
+        return (
+            SimpleNamespace(id=self.resolved_repository_ids[path]),
+            None,
+            SimpleNamespace(branch=self.resolved_branches[path]),
+        )
 
     def _lock(self, record, branch):
         self.lock_calls.append((record.id, branch))
-        if self.busy:
+        if self.busy or record.id in self.lock_failures:
             from git_branch_manager.sync import SyncBusyError
             raise SyncBusyError("busy")
         return nullcontext()
@@ -278,7 +290,39 @@ class BulkSyncCoordinatorTests(unittest.TestCase):
         self.assertEqual(self.executor.calls, [])
         self.assertEqual(self.journal.get_batch(batch.id).status, OperationBatchStatus.NEEDS_REVIEW)
 
-    def test_recovery_does_not_reinterpret_entry_for_replacement_registration(self) -> None:
+    def test_recovery_report_returns_marked_item_and_complete_counts(self) -> None:
+        entry = OperationJournalEntry(
+            repository_id=self.first.repository_id,
+            repository_name=self.first.repository_name,
+            worktree_path=str(self.first.worktree_path),
+            branch=self.first.branch,
+            upstream=self.first.upstream,
+            action="push",
+            snapshot={},
+        )
+        batch = self.journal.create_batch("bulk-sync", (entry,))
+        self.journal.mark_running(batch.items[0].id)
+
+        report = self.bulk.recover_interrupted_report()
+
+        self.assertEqual(len(report.items), 1)
+        self.assertEqual(report.items[0].outcome, RecoveryOutcome.MARKED_INTERRUPTED)
+        self.assertEqual(report.recovered_items[0].status, OperationItemStatus.INTERRUPTED)
+        self.assertEqual(report.unresolved_items, ())
+        self.assertEqual(
+            report.counts,
+            {
+                "marked-interrupted": 1,
+                "lock-busy": 0,
+                "registration-mismatch": 0,
+                "branch-mismatch": 0,
+                "inspection-failed": 0,
+            },
+        )
+        self.assertEqual(self.executor.calls, [])
+        self.assertEqual(self.executor.refresh_calls, [])
+
+    def test_recovery_report_explains_replacement_registration_without_locking_it(self) -> None:
         entry = OperationJournalEntry(
             repository_id=self.first.repository_id,
             repository_name=self.first.repository_name,
@@ -292,16 +336,121 @@ class BulkSyncCoordinatorTests(unittest.TestCase):
         self.journal.mark_running(batch.items[0].id)
         self.executor.resolved_repository_ids[self.first.worktree_path] = "replacement-registration"
 
-        recovered = self.bulk.recover_interrupted()
+        report = self.bulk.recover_interrupted_report()
 
-        self.assertEqual(recovered, ())
+        self.assertEqual(len(report.items), 1)
+        self.assertEqual(report.items[0].outcome, RecoveryOutcome.REGISTRATION_MISMATCH)
+        self.assertEqual(report.counts[RecoveryOutcome.REGISTRATION_MISMATCH.value], 1)
+        self.assertEqual(report.recovered_items, ())
         self.assertEqual(
             self.journal.get_batch(batch.id).items[0].status,
             OperationItemStatus.RUNNING,
         )
-        # A replacement registration must not be used to acquire the lock for
-        # or rewrite the old journal entry.
         self.assertEqual(self.executor.lock_calls, [])
+        self.assertEqual(self.executor.calls, [])
+        self.assertEqual(self.executor.refresh_calls, [])
+
+    def test_recovery_report_explains_branch_mismatch_without_locking(self) -> None:
+        entry = OperationJournalEntry(
+            repository_id=self.first.repository_id,
+            repository_name=self.first.repository_name,
+            worktree_path=str(self.first.worktree_path),
+            branch=self.first.branch,
+            upstream=self.first.upstream,
+            action="push",
+            snapshot={},
+        )
+        batch = self.journal.create_batch("bulk-sync", (entry,))
+        self.journal.mark_running(batch.items[0].id)
+        self.executor.resolved_branches[self.first.worktree_path] = "a-different-branch"
+
+        report = self.bulk.recover_interrupted_report()
+
+        self.assertEqual(report.items[0].outcome, RecoveryOutcome.BRANCH_MISMATCH)
+        self.assertEqual(
+            self.journal.get_batch(batch.id).items[0].status,
+            OperationItemStatus.RUNNING,
+        )
+        self.assertEqual(self.executor.lock_calls, [])
+        self.assertEqual(self.executor.calls, [])
+        self.assertEqual(self.executor.refresh_calls, [])
+
+    def test_recovery_report_explains_busy_lock_and_leaves_item_running(self) -> None:
+        entry = OperationJournalEntry(
+            repository_id=self.first.repository_id,
+            repository_name=self.first.repository_name,
+            worktree_path=str(self.first.worktree_path),
+            branch=self.first.branch,
+            upstream=self.first.upstream,
+            action="push",
+            snapshot={},
+        )
+        batch = self.journal.create_batch("bulk-sync", (entry,))
+        self.journal.mark_running(batch.items[0].id)
+        self.executor.busy = True
+
+        report = self.bulk.recover_interrupted_report()
+
+        self.assertEqual(report.items[0].outcome, RecoveryOutcome.LOCK_BUSY)
+        self.assertEqual(
+            self.journal.get_batch(batch.id).items[0].status,
+            OperationItemStatus.RUNNING,
+        )
+        self.assertEqual(len(self.executor.lock_calls), 1)
+        self.assertEqual(self.executor.calls, [])
+        self.assertEqual(self.executor.refresh_calls, [])
+
+    def test_recovery_report_explains_registration_lookup_failure(self) -> None:
+        entry = OperationJournalEntry(
+            repository_id=self.first.repository_id,
+            repository_name=self.first.repository_name,
+            worktree_path=str(self.first.worktree_path),
+            branch=self.first.branch,
+            upstream=self.first.upstream,
+            action="push",
+            snapshot={},
+        )
+        batch = self.journal.create_batch("bulk-sync", (entry,))
+        self.journal.mark_running(batch.items[0].id)
+        self.executor.resolution_errors[self.first.worktree_path] = RuntimeError("registry unavailable")
+
+        report = self.bulk.recover_interrupted_report()
+
+        self.assertEqual(report.items[0].outcome, RecoveryOutcome.INSPECTION_FAILED)
+        self.assertIn("registry unavailable", report.items[0].message)
+        self.assertEqual(
+            self.journal.get_batch(batch.id).items[0].status,
+            OperationItemStatus.RUNNING,
+        )
+        self.assertEqual(self.executor.lock_calls, [])
+        self.assertEqual(self.executor.calls, [])
+        self.assertEqual(self.executor.refresh_calls, [])
+
+    def test_recovery_report_explains_journal_write_failure(self) -> None:
+        entry = OperationJournalEntry(
+            repository_id=self.first.repository_id,
+            repository_name=self.first.repository_name,
+            worktree_path=str(self.first.worktree_path),
+            branch=self.first.branch,
+            upstream=self.first.upstream,
+            action="push",
+            snapshot={},
+        )
+        batch = self.journal.create_batch("bulk-sync", (entry,))
+        self.journal.mark_running(batch.items[0].id)
+        self.journal.mark_interrupted = Mock(side_effect=RuntimeError("sqlite write failed"))
+
+        report = self.bulk.recover_interrupted_report()
+
+        self.assertEqual(report.items[0].outcome, RecoveryOutcome.INSPECTION_FAILED)
+        self.assertIn("sqlite write failed", report.items[0].message)
+        self.assertEqual(
+            self.journal.get_batch(batch.id).items[0].status,
+            OperationItemStatus.RUNNING,
+        )
+        self.assertEqual(len(self.executor.lock_calls), 1)
+        self.assertEqual(self.executor.calls, [])
+        self.assertEqual(self.executor.refresh_calls, [])
 
     def test_recovery_leaves_item_alone_when_branch_lock_is_held(self) -> None:
         entry = OperationJournalEntry(

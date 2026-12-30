@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import Enum
 from pathlib import Path
 from typing import Callable, Iterable
 
@@ -44,6 +45,58 @@ class BulkSyncResult:
     @property
     def failed(self) -> int:
         return self.attempted - self.succeeded
+
+
+class RecoveryOutcome(str, Enum):
+    """A conservative outcome for one interrupted journal item."""
+
+    MARKED_INTERRUPTED = "marked-interrupted"
+    LOCK_BUSY = "lock-busy"
+    REGISTRATION_MISMATCH = "registration-mismatch"
+    BRANCH_MISMATCH = "branch-mismatch"
+    INSPECTION_FAILED = "inspection-failed"
+
+
+@dataclass(frozen=True, slots=True)
+class RecoveryItemResult:
+    """Recovery decision for one journal item; no outcome replays Git work."""
+
+    journal_item: JournalItem
+    outcome: RecoveryOutcome
+    message: str
+
+
+@dataclass(frozen=True, slots=True)
+class RecoveryReport:
+    """Inspectable recovery results for every item that was running at inspection time."""
+
+    items: tuple[RecoveryItemResult, ...]
+
+    @property
+    def recovered_items(self) -> tuple[JournalItem, ...]:
+        """Return only items durably marked interrupted for manual review."""
+        return tuple(
+            result.journal_item
+            for result in self.items
+            if result.outcome is RecoveryOutcome.MARKED_INTERRUPTED
+        )
+
+    @property
+    def unresolved_items(self) -> tuple[RecoveryItemResult, ...]:
+        """Return items deliberately left running and unchanged."""
+        return tuple(
+            result
+            for result in self.items
+            if result.outcome is not RecoveryOutcome.MARKED_INTERRUPTED
+        )
+
+    @property
+    def counts(self) -> dict[str, int]:
+        """Return a stable count for every recovery outcome."""
+        return {
+            outcome.value: sum(result.outcome is outcome for result in self.items)
+            for outcome in RecoveryOutcome
+        }
 
 
 class BulkSyncCoordinator:
@@ -98,34 +151,88 @@ class BulkSyncCoordinator:
         return self._run("bulk-fetch", ordered, cancel_requested=cancel_requested)
 
     def recover_interrupted(self) -> tuple[JournalItem, ...]:
-        """Mark abandoned running items for review when their branch lock is free.
+        """Backward-compatible summary of items marked interrupted for review."""
+        return self.recover_interrupted_report().recovered_items
 
-        The active operation writes RUNNING while holding the same lock. If the
-        lock is still owned, another process may still be working, so leave it
-        untouched. Once free, mark it interrupted and never replay it blindly.
+    def recover_interrupted_report(self) -> RecoveryReport:
+        """Inspect every running journal item and explain its conservative outcome.
+
+        Recovery never replays Git work. An item is marked interrupted only after
+        both its stable repository registration ID and checked-out branch still
+        match the journal, and the matching branch lock is successfully acquired.
+        Every other item is left unchanged and reported for operator review.
         """
-        recovered: list[JournalItem] = []
+        results: list[RecoveryItemResult] = []
         for item in self.journal.list_running_items():
             try:
-                record, _manager, _worktree = self.sync_coordinator._resolve_registered_worktree(
+                record, _manager, worktree = self.sync_coordinator._resolve_registered_worktree(
                     item.worktree_path
                 )
-                if record.id != item.repository_id:
-                    # The path may now resolve to a replacement registration.
-                    # Do not take its lock or rewrite the old journal item.
-                    continue
+                resolved_branch = worktree.branch
+            except Exception as exc:
+                message = (
+                    "Could not verify the registered worktree; the journal item "
+                    f"was left unchanged for review ({type(exc).__name__}: {exc})."
+                )
+                results.append(RecoveryItemResult(
+                    item, RecoveryOutcome.INSPECTION_FAILED, message,
+                ))
+                continue
+
+            if record.id != item.repository_id:
+                message = (
+                    "The worktree path now resolves to a different repository registration; "
+                    "the original journal item was left unchanged."
+                )
+                results.append(RecoveryItemResult(
+                    item, RecoveryOutcome.REGISTRATION_MISMATCH, message,
+                ))
+                continue
+
+            if resolved_branch != item.branch:
+                current_branch = resolved_branch or "detached HEAD"
+                message = (
+                    f"The worktree is now on '{current_branch}', not the journaled branch "
+                    f"'{item.branch}'; the journal item was left unchanged."
+                )
+                results.append(RecoveryItemResult(
+                    item, RecoveryOutcome.BRANCH_MISMATCH, message,
+                ))
+                continue
+
+            try:
                 with self.sync_coordinator._lock(record, item.branch):
-                    recovered.append(self.journal.mark_interrupted(
+                    recovered = self.journal.mark_interrupted(
                         item.id,
                         "The previous operation ended without a recorded result. "
                         "No retry was attempted; inspect Git state and create a fresh preview.",
-                    ))
-            except SyncBusyError:
-                continue
-            except Exception:
-                # If repository identity or lock state cannot be proven, do not guess.
-                continue
-        return tuple(recovered)
+                    )
+            except SyncBusyError as exc:
+                message = (
+                    "The matching branch lock is still held; the journal item remains running. "
+                    f"{exc}"
+                )
+                results.append(RecoveryItemResult(
+                    item, RecoveryOutcome.LOCK_BUSY, message,
+                ))
+            except Exception as exc:
+                message = (
+                    "Could not safely acquire the matching branch lock or persist the "
+                    "interrupted state; the journal item was left unchanged for review "
+                    f"({type(exc).__name__}: {exc})."
+                )
+                results.append(RecoveryItemResult(
+                    item, RecoveryOutcome.INSPECTION_FAILED, message,
+                ))
+            else:
+                results.append(RecoveryItemResult(
+                    recovered,
+                    RecoveryOutcome.MARKED_INTERRUPTED,
+                    "Marked interrupted while holding the matching branch lock. "
+                    "No Git operation was replayed; inspect Git state before creating a fresh preview.",
+                ))
+
+        return RecoveryReport(tuple(results))
 
     @staticmethod
     def _select(
