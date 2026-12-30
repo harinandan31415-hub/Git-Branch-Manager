@@ -85,6 +85,30 @@ class SyncCoordinatorTests(unittest.TestCase):
         status = self.status._inspect_worktree(worktree)
         return self.planner.build((RepositoryStatus(self.record, (status,)),)).items[0].action
 
+    def preview_item(self):
+        plan = self.planner.build(self.status.collect())
+        selected = [item for item in plan.items if item.worktree_path.samefile(self.repo)]
+        self.assertEqual(len(selected), 1)
+        return selected[0]
+
+    def execute_previewed(
+        self, item=None, *, action=None, coordinator=None, **overrides,
+    ):
+        approved = item or self.preview_item()
+        expectations = {
+            "expected_branch": approved.branch,
+            "expected_upstream": approved.upstream,
+            "expected_head": approved.head,
+            "expected_upstream_head": approved.upstream_head,
+        }
+        expectations.update(overrides)
+        executor = coordinator or self.coordinator
+        return executor.execute(
+            self.repo,
+            action or approved.action,
+            **expectations,
+        )
+
     def test_bulk_fetch_only_preserves_dirty_files_and_does_not_move_head(self) -> None:
         from git_branch_manager.bulk import BulkSyncCoordinator
 
@@ -161,7 +185,9 @@ class SyncCoordinatorTests(unittest.TestCase):
         refreshed = self.coordinator.refresh_upstream(self.repo)
         self.assertTrue(refreshed.success, refreshed.message)
         self.assertEqual(self.current_action(), SyncAction.FAST_FORWARD)
-        result = self.coordinator.execute(self.repo, SyncAction.FAST_FORWARD)
+        approved = self.preview_item()
+        self.assertEqual(approved.action, SyncAction.FAST_FORWARD)
+        result = self.execute_previewed(approved)
         self.assertTrue(result.success, result.message)
         self.assertEqual(result.operation, SyncOperation.FAST_FORWARD)
         self.assertTrue((self.repo / "remote.txt").is_file())
@@ -172,7 +198,9 @@ class SyncCoordinatorTests(unittest.TestCase):
     def test_push_sends_only_reviewed_commit_and_refreshes_tracking_ref(self) -> None:
         head = self.local_commit()
         self.assertEqual(self.current_action(), SyncAction.PUSH)
-        result = self.coordinator.execute(self.repo, SyncAction.PUSH)
+        approved = self.preview_item()
+        self.assertEqual(approved.action, SyncAction.PUSH)
+        result = self.execute_previewed(approved)
         self.assertTrue(result.success, result.message)
         remote_head = git(self.base, "--git-dir", str(self.remote), "rev-parse", "refs/heads/main")
         self.assertEqual(remote_head, head)
@@ -184,7 +212,8 @@ class SyncCoordinatorTests(unittest.TestCase):
         marker = self.repo / "keep-untracked.txt"
         marker.write_text("preserve this", encoding="utf-8")
         head = git(self.repo, "rev-parse", "HEAD")
-        result = self.coordinator.execute(self.repo, SyncAction.FAST_FORWARD)
+        approved = self.preview_item()
+        result = self.execute_previewed(approved, action=SyncAction.FAST_FORWARD)
         self.assertFalse(result.success)
         self.assertIn("Uncommitted or untracked", result.message)
         self.assertEqual(marker.read_text(encoding="utf-8"), "preserve this")
@@ -203,20 +232,61 @@ class SyncCoordinatorTests(unittest.TestCase):
 
     def test_stale_push_preview_is_rejected_after_remote_advance(self) -> None:
         local_head = self.local_commit()
-        self.assertEqual(self.current_action(), SyncAction.PUSH)
+        approved = self.preview_item()
+        self.assertEqual(approved.action, SyncAction.PUSH)
         _, peer_head = self.peer_commit()
-        result = self.coordinator.execute(self.repo, SyncAction.PUSH)
+        result = self.execute_previewed(approved)
         self.assertFalse(result.success)
-        self.assertIn("refreshed action is 'pause'", result.message)
+        self.assertIn("upstream commit changed after the preview", result.message)
         self.assertEqual(git(self.repo, "rev-parse", "HEAD"), local_head)
         self.assertEqual(git(self.base, "--git-dir", str(self.remote), "rev-parse", "refs/heads/main"), peer_head)
 
+    def test_local_head_change_after_preview_is_rejected_before_fetch(self) -> None:
+        first_head = self.local_commit("first-local.txt", "first\n")
+        approved = self.preview_item()
+        self.assertEqual(approved.head, first_head)
+        remote_before = git(self.repo, "rev-parse", "refs/remotes/origin/main")
+        self.local_commit("second-local.txt", "second\n")
+        started = []
+
+        result = self.execute_previewed(
+            approved,
+            on_started=lambda: started.append(True),
+        )
+
+        self.assertFalse(result.success)
+        self.assertIn("local HEAD commit changed since the preview", result.message)
+        self.assertEqual(started, [])
+        self.assertEqual(git(self.repo, "rev-parse", "refs/remotes/origin/main"), remote_before)
+        self.assertEqual(git(self.repo, "rev-parse", "HEAD"), git(self.repo, "rev-parse", "refs/heads/main"))
+
+    def test_upstream_rewind_is_rejected_even_if_push_action_remains(self) -> None:
+        original_head = git(self.repo, "rev-parse", "HEAD")
+        _peer, advertised_head = self.peer_commit("remote-step.txt", "remote step\n")
+        git(self.repo, "fetch", "origin")
+        git(self.repo, "merge", "--ff-only", "origin/main")
+        local_head = self.local_commit("local-step.txt", "local step\n")
+        approved = self.preview_item()
+        self.assertEqual(approved.action, SyncAction.PUSH)
+        self.assertEqual(approved.upstream_head, advertised_head)
+
+        # Simulate the remote branch being rewound after preview. The local
+        # branch still classifies as PUSH, but the approved remote commit changed.
+        git(self.base, "--git-dir", str(self.remote), "update-ref", "refs/heads/main", original_head)
+        result = self.execute_previewed(approved)
+
+        self.assertFalse(result.success)
+        self.assertIn("upstream commit changed after the preview", result.message)
+        self.assertEqual(git(self.repo, "rev-parse", "HEAD"), local_head)
+        self.assertEqual(git(self.base, "--git-dir", str(self.remote), "rev-parse", "refs/heads/main"), original_head)
+
     def test_divergence_never_gets_merged_or_force_pushed(self) -> None:
         self.local_commit()
+        approved = self.preview_item()
         self.peer_commit()
-        result = self.coordinator.execute(self.repo, SyncAction.PUSH)
+        result = self.execute_previewed(approved)
         self.assertFalse(result.success)
-        self.assertIn("refreshed action is 'pause'", result.message)
+        self.assertIn("upstream commit changed after the preview", result.message)
         self.assertEqual(git(self.repo, "rev-list", "--left-right", "--count", "HEAD...origin/main").split(), ["1", "1"])
 
     def test_push_race_is_rejected_by_normal_non_force_push(self) -> None:
@@ -243,7 +313,8 @@ class SyncCoordinatorTests(unittest.TestCase):
         coordinator = SyncCoordinator(
             self.registry, runner=racing_runner, lock_directory=self.base / "race-locks", lock_timeout=0.05
         )
-        result = coordinator.execute(self.repo, SyncAction.PUSH)
+        approved = self.preview_item()
+        result = self.execute_previewed(approved, coordinator=coordinator)
         self.assertFalse(result.success)
         self.assertEqual(git(self.repo, "rev-parse", "HEAD"), local_head)
         self.assertEqual(git(self.base, "--git-dir", str(self.remote), "rev-parse", "refs/heads/main"), raced_head)
@@ -258,7 +329,8 @@ class SyncCoordinatorTests(unittest.TestCase):
 
     def test_branch_without_remote_upstream_requires_manual_review(self) -> None:
         git(self.repo, "checkout", "-b", "local-only")
-        result = self.coordinator.execute(self.repo, SyncAction.PUSH)
+        approved = self.preview_item()
+        result = self.execute_previewed(approved, action=SyncAction.PUSH)
         self.assertFalse(result.success)
         self.assertIn("no configured upstream", result.message)
 
@@ -313,11 +385,9 @@ class SyncCoordinatorTests(unittest.TestCase):
         initial_remote_head = git(self.base, "--git-dir", str(self.remote), "rev-parse", "refs/heads/main")
         self.local_commit()
         local_head = git(self.repo, "rev-parse", "HEAD")
-        result = self.coordinator.execute(
-            self.repo,
-            SyncAction.PUSH,
-            expected_branch="not-main",
-            expected_upstream="origin/main",
+        approved = self.preview_item()
+        result = self.execute_previewed(
+            approved, action=SyncAction.PUSH, expected_branch="not-main",
         )
         self.assertFalse(result.success)
         self.assertIn("Previewed branch", result.message)
@@ -330,11 +400,9 @@ class SyncCoordinatorTests(unittest.TestCase):
     def test_previewed_upstream_identity_mismatch_is_rejected(self) -> None:
         self.local_commit()
         local_head = git(self.repo, "rev-parse", "HEAD")
-        result = self.coordinator.execute(
-            self.repo,
-            SyncAction.PUSH,
-            expected_branch="main",
-            expected_upstream="origin/not-main",
+        approved = self.preview_item()
+        result = self.execute_previewed(
+            approved, action=SyncAction.PUSH, expected_upstream="origin/not-main",
         )
         self.assertFalse(result.success)
         self.assertIn("Previewed upstream", result.message)
