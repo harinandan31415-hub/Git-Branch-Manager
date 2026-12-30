@@ -944,3 +944,37 @@ Resume from the repository's live `development` branch and read `AI_CONTEXT.md`,
 - No tests, compileall, package build or Windows checks were run in this resume. Do not interpret empty Actions/status results as passing evidence.
 - The previous user-reported Windows validation remains valid for the unchanged source/test checkpoint: focused `tests/test_bulk_sync.py` 24 passed in 3.28s; full suite 141 passed, 1 skipped, 9 subtests passed in 483.99s; compileall succeeded. The skip remains `tests/test_registry.py:114` (`WinError 1314`).
 - Keep the overall goal ACTIVE and Safe Bulk Operations unchecked. The next action is to obtain a supported exact or byte-verified local execution route, then implement and validate the selected/all-eligible orchestration slice above. Never use FileSystem MCP or trigger hosted Actions while their restrictions remain in force.
+
+## Latest continuation — 2026-12-30 (bulk result contract and execution blocker)
+
+### Verified repository state before this handoff update
+
+- Repository: `harinandan31415-hub/Git-Branch-Manager`.
+- Work branch: `development`; HEAD before this handoff update: `dc4a04d0531b6aa34eaa5584c6f8b39a0ef0ad30f231cfea38935435ef1d82aa`.
+- `main` remains read-only at `2cf4e10138373663d25265630bc46b0c77f86765f4876e35e2e916f04441a9cf`.
+- Pull requests: 0. Hosted Actions remain restricted by the user's reported exhausted usage; no workflow was triggered. Keep `main` unchanged and do not use FileSystem MCP.
+
+### Documentation work completed
+
+- `b7411f3dffca784825bc7df9d9b48e00205ef28eeb9943aa5559ea95bb0ba09c` — architecture-only contract for selected/all-eligible sync and fetch, dirty fetch-only rules, one result per preview item, dispositions, durable attempt markers, full-preview journaling, deterministic batch aggregation and required mixed-batch regression coverage.
+- `dc4a04d0531b6aa34eaa5584c6f8b39a0ef0ad30f231cfea38935435ef1d82aa` — active-goal progress note recording this design refinement and the execution blocker.
+- The active goal remains ACTIVE. Safe Bulk Operations remains unchecked. No application source or test files changed.
+
+### Implementation contract now recorded in `docs/ARCHITECTURE.md`
+
+- Add all-eligible sync that executes only `PUSH` and verified `FAST_FORWARD` preview items; report in-sync/skip entries and keep pause/review entries out of Git execution.
+- Add all-eligible fetch that can include dirty worktrees only when a configured upstream is established; it may update remote-tracking refs but never checked-out files. Locked, prunable, detached/bare, missing-upstream and uninspectable items must not be fetched.
+- Preserve selected-item APIs. Every run must report each preview item exactly once, with `not-selected`, `skipped`, `needs-review`, `not-started`, `succeeded` or `failed`, a reason, an explicit attempted marker and an optional operation result.
+- Persist every preview item in SQLite, including non-executed dispositions. Attempted is tied to the durable `started_at` marker written under the branch lock before the first external Git command. Recovery must never replay Git work.
+- Batch aggregation and the required regression matrix are now documented. Implement against the existing `BulkSyncCoordinator`, `SyncCoordinator` and journal; do not create a parallel engine.
+
+### Execution route investigation
+
+- Runtime has Python 3.13.5, Git 2.47.3 and pytest 9.0.2.
+- Fresh `git ls-remote` still fails with `Could not resolve host: github.com`, so no exact clone is available.
+- A manual connector-to-container transfer experiment for one source file did not reproduce the GitHub blob SHA (the copied base64 was not byte-identical). That temporary invalid snapshot was deleted. Do not use it or claim any tests ran against it.
+- No focused tests, full suite, compileall, package build or Windows validation were run in this continuation. Existing Windows evidence remains tied to source/test checkpoint `b8190b11c367bd9976f5011e6814b2bb0175d23854ac103e92b28d7b0f1f7b1d`, validated from checkout `6219a390b5aa8fffd69a450a9883fd48f193e3d1a3a7c676d62713f45953d265`: focused bulk tests 24 passed; full suite 141 passed, 1 environment-limited skip, 9 subtests passed; compileall succeeded. The skip remains `tests/test_registry.py:114` (`WinError 1314`).
+
+### Next action
+
+Obtain a reliable exact local checkout or byte-verified source snapshot through a supported route. Once that is available, implement the already-specified per-preview result model and journal states, then add selected/all-eligible fetch and sync orchestration with the documented regression matrix. Run focused bulk/journal/sync tests, the full suite and compileall; then obtain fresh Windows validation. Keep `main` read-only, do not trigger hosted Actions while restricted, and do not use FileSystem MCP.
