@@ -160,7 +160,7 @@ class WorktreeManager:
         fetch_refspecs: dict[str, tuple[str, ...]] = {}
         for remote_name in remote_names:
             result = self.runner.run(
-                ["config", "--get-all", f'remote."{remote_name}".fetch'],
+                ["config", "--get-all", self._subsection_key("remote", remote_name, "fetch")],
                 cwd=self.repository,
                 check=False,
             )
@@ -216,8 +216,8 @@ class WorktreeManager:
                 if symref:
                     raise GitError(f"Unexpected symbolic local branch ref: {ref!r}")
                 name = ref.removeprefix("refs/heads/")
-                configured_remote = self._config_value(f'branch."{name}".remote')
-                configured_merge_ref = self._config_value(f'branch."{name}".merge')
+                configured_remote = self._config_value(self._subsection_key("branch", name, "remote"))
+                configured_merge_ref = self._config_value(self._subsection_key("branch", name, "merge"))
                 expected_upstream_ref = self._map_fetch_ref(
                     configured_remote,
                     configured_merge_ref,
@@ -270,6 +270,12 @@ class WorktreeManager:
             worktrees=worktrees,
             configured_remotes=configured_remotes,
         )
+
+    @staticmethod
+    def _subsection_key(section: str, subsection: str, key: str) -> str:
+        """Build a Git config key, quoting only subsections that contain dots."""
+        rendered = f'"{subsection}"' if "." in subsection else subsection
+        return f"{section}.{rendered}.{key}"
 
     def _config_value(self, key: str) -> str | None:
         """Read one local config value without treating absence as an error."""

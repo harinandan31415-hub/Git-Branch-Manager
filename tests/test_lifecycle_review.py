@@ -188,11 +188,15 @@ class LifecycleReviewTests(unittest.TestCase):
         }
 
         self.assertEqual(inventory_calls, [True])
-        self.assertEqual(calls, [
+        self.assertEqual(calls[:3], [
             ("for-each-ref", "--format=%(refname)%00%(objectname)%00%(upstream)%00%(symref)", "refs/heads", "refs/remotes"),
             ("remote",),
             ("worktree", "list", "--porcelain"),
         ])
+        self.assertIn(("config", "--get", "branch.main.remote"), calls)
+        self.assertIn(("config", "--get", "branch.main.merge"), calls)
+        self.assertFalse(any(args and args[0] in {"fetch", "ls-remote", "push", "pull", "prune"}
+                             for args in calls))
         self.assertEqual(before, after)
         self.assertTrue(result.attachable_branches)
 
