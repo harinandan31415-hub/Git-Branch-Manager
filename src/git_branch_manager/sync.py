@@ -291,7 +291,7 @@ class SyncCoordinator:
                 raise SyncSafetyError("Detached HEAD has no local branch to synchronize")
             with self._lock(record, branch):
                 self._assert_executable(worktree)
-                before = self.status_service._inspect_worktree(worktree)
+                before = self.status_service.inspect_worktree(manager, worktree)
                 self._assert_clean(before)
                 if before.head != expected_head:
                     raise SyncSafetyError(
@@ -323,7 +323,7 @@ class SyncCoordinator:
                 self._assert_executable(current)
                 if self._upstream_refs(manager.repository, current) != (remote, remote_ref, upstream_ref):
                     raise SyncSafetyError("The branch upstream changed during fetch; review the branch configuration and retry")
-                fresh_status = self.status_service._inspect_worktree(current)
+                fresh_status = self.status_service.inspect_worktree(manager, current)
                 self._assert_clean(fresh_status)
                 if fresh_status.head != expected_head:
                     raise SyncSafetyError(
@@ -358,7 +358,7 @@ class SyncCoordinator:
                     try:
                         self._fetch_upstream(manager.repository, remote, remote_ref, upstream_ref)
                     except (GitError, OSError) as exc:
-                        after = self.status_service._inspect_worktree(self._current_worktree(manager, worktree.path))
+                        after = self.status_service.inspect_worktree(manager, self._current_worktree(manager, worktree.path))
                         return self._result(operation, True, current.path, branch, before, after,
                                             f"Push was accepted by GitHub, but post-push status refresh failed: {exc}")
                     target = self._upstream_head(manager.repository, upstream_ref)
@@ -379,7 +379,7 @@ class SyncCoordinator:
                     self.runner.run(["merge", "--ff-only", "--no-edit", target], cwd=manager.repository)
 
                 after_worktree = self._current_worktree(manager, worktree.path)
-                after = self.status_service._inspect_worktree(after_worktree)
+                after = self.status_service.inspect_worktree(manager, after_worktree)
                 if expected_action is SyncAction.FAST_FORWARD and after_worktree.head != target:
                     return self._result(operation, False, current.path, branch, before, after,
                                         "Git completed the fast-forward command, but HEAD no longer matches the validated target; inspect the branch before retrying.")
