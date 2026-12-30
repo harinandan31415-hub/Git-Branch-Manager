@@ -96,9 +96,9 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 
 First obtain a supported local execution route, separate from FileSystem MCP, for an exact `development` checkout or a byte-verified source snapshot. Confirm the checkout is clean and tied to the live branch SHA, then run the complete unit/integration suite, `compileall` and package build; record exact results and fix any failures. Do not trigger GitHub Actions while usage is exhausted, and do not use the FileSystem MCP. After the current code checkpoint is validated, implement explicit, read-only remote advertised-head inspection separately from cached branch inventory. It must classify new, changed and disappeared remote heads for review without fetching, pruning, deleting branches or retargeting local worktrees. Add tests for offline/authentication failures and unchanged local refs. Keep rename candidates heuristic/manual-review only and all deletion, pruning, retargeting and cleanup review-only. Do not make unvalidated code commits merely to move faster.
 
-- 2026-12-30 — User refined the archive workflow: use `00_ALL_PROMPTS_MASTER_INDEX.md` and `Git Branch Manager 0.md` as the primary historical references; later numbered chats are mainly continuation prompts and should be consulted selectively rather than all read in full on every resume. This supersedes the earlier instruction to read every numbered transcript in full and the earlier misclassification of the master index.
-
 ## Change History
+
+- 2026-12-30 — User refined the archive workflow: use `00_ALL_PROMPTS_MASTER_INDEX.md` and `Git Branch Manager 0.md` as the primary historical references; later numbered chats are mainly continuation prompts and should be consulted selectively rather than all read in full on every resume. This supersedes the earlier instruction to read every numbered transcript in full and the earlier misclassification of the master index.
 
 - 2026-12-30 — Tried to obtain an exact local `development` checkout through the supported container shell; Git could not resolve `github.com`. No local tests, compilation or package build were run. FileSystem MCP remains unavailable by explicit user instruction and GitHub Actions remains disabled while usage is exhausted.
 
