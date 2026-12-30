@@ -505,3 +505,37 @@ Results against those exact source/test bytes:
 - Record exact Windows results. Keep the branch/worktree-management milestone and overall project goal ACTIVE until the full validation gate is satisfied.
 - GitHub Actions usage remains exhausted; do not trigger or rerun workflows. FileSystem MCP remains prohibited and unused. `main` remains read-only.
 
+## Latest session update — 2026-12-30 (Windows lifecycle-review path assertion correction)
+
+### User-reported Windows validation before the fix
+
+- Focused command `pytest -q tests/test_lifecycle_review.py`: **3 passed, 3 failed in 17.40s**.
+- Full command `pytest -q`: **124 passed, 3 failed, 1 skipped, 9 subtests passed in 514.09s**.
+- `python -m compileall -q src tests`: completed successfully.
+- The only skip is `tests/test_registry.py:114`, because Windows denied directory-symlink creation with `WinError 1314`.
+
+### Failure analysis and test-only correction
+
+All three failures are caused by lexical comparison of two path spellings that refer to the same Windows filesystem location:
+
+1. Locked/detached lookup compared `WorktreeInfo.path == locked_path/detached_path`. The expected path from tempfile may use the 8.3 alias while Git's porcelain output reports the long path. Changed both lookups to `Path.samefile()`.
+2. The missing-path assertion compared the raw 8.3 path with Git's long spelling. Because the leaf intentionally no longer exists, changed the expected value to `stale_path.parent.resolve() / stale_path.name`, resolving the existing parent without requiring the missing leaf to exist.
+3. The permission-error test mock compared `path == target` and did not match the same directory under its other spelling. Changed the mock to `path.samefile(target)`; the exception path assertion also uses filesystem identity.
+
+Test-only commit: `1c301b3f0db2726a4dd6e57cdc4378c11271f256b3bd13d262ccaee45aa35f58` (`test: normalize Windows worktree path comparisons [skip ci]`). The production lifecycle reviewer was not changed. The tests still assert the real warning kinds, exact Git reason preservation, missing/prunable branch association, detached HEAD, permission-error propagation and non-mutation.
+
+### Validation status after correction
+
+- The corrected test file was fetched back from GitHub and its blob SHA verified as `97af9452e51ffb0129a6185ced11f1dc1aae4a5eac6d0f2c2d2165249914edb9`.
+- **Post-fix Windows tests have not yet been run.** Do not report the three test failures as resolved until the user reruns the focused and full suites against the fix commit.
+- No production code changes, Actions workflows, or FileSystem MCP use occurred.
+
+### Next action
+
+1. Pull the latest `development` branch in GitHub Desktop.
+2. Run `pytest -q tests/test_lifecycle_review.py`.
+3. Run full `pytest -q` and `python -m compileall -q src tests`.
+4. Record exact results and investigate any remaining actual implementation failure without weakening invariants.
+
+The overall goal remains ACTIVE. Preserve `main`, do not trigger GitHub Actions while usage is exhausted, and do not add lifecycle cleanup/delete/prune operations.
+
