@@ -78,32 +78,39 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 - [ ] Safe bulk operations — first vertical slice implemented: durable SQLite batch/item journal, selected push/fast-forward execution, a separate fetch-only batch path and conservative interruption recovery. User-reported Windows validation after the path-test fixes: 99 passed, 1 skipped (directory symlink test unavailable because Windows returned `WinError 1314` for the test account). The full broader milestone remains open pending Windows end-to-end validation and remaining bulk coverage.
 - [ ] Branch/worktree management — read-only inventory is implemented in `WorktreeManager.inventory_branches()`, covering local and cached remote refs, upstreams, worktree paths, unattached local branches and symbolic remote HEAD metadata. `RemoteBranchInspector` compares successful live advertisements with cached refs without mutation. `RemoteWorktreeCoordinator` previews and creates a local worktree from the exact cached remote-tracking object ID, sets its upstream and verifies the path, branch, HEAD and upstream. Its failure type reports partial state and does not automatically clean it up. The remote-worktree slice has passed user-reported Windows validation: 12 focused tests; 22 combined remote tests / 5 subtests; and the full suite at 121 passed / 1 environment-limited skip / 9 subtests, with `compileall` successful. Cleanup review remains review-only and no deletion/pruning is in scope.
 
+- [ ] Read-only lifecycle review projection — implemented in `src/git_branch_manager/lifecycle_review.py`, exported from the package, with six focused Git-backed tests. In the byte-verified Linux snapshot, all six tests passed and source/test compilation succeeded. Full package suite and Windows validation of this slice remain outstanding; no cleanup/delete/prune operations were added.
+
 ## Current Checkpoint
 
 - Repository: **harinandan31415-hub/Git-Branch-Manager**
 - Active working branch: **development**. **main** remains the read-only conversation-archive branch.
-- Branch policy: work on `development` and preserve `main` as the read-only conversation archive. Verify the live development HEAD from GitHub on every resume; this document records the latest code checkpoint, not a permanently pinned branch HEAD.
-- Latest test correction checkpoint: **83899510aac6900a92d7b405a98740d38217ce14cc31dd88743b08654c1e57b0** (`test: fix indentation in Windows path assertion comment [skip ci]`). The remote-worktree implementation itself remains unchanged from source commit `f54ceaa8f9eeb6fda16583fe760ab74614a774cda08b2b1ae837f4a7c83726bc`.
-- Latest implementation: `RemoteWorktreeCoordinator` in `src/git_branch_manager/remote_worktrees.py` (source commit **f54ceaa8f9eeb6fda16583fe760ab74614a774cda08b2b1ae837f4a7c83726bc**), package exports in **37805bb24141d790e0500f216893eb3a50225329d0836964af165874e2ab8b62**, and 12 focused Git-backed tests, with the final Windows-path assertion correction in **83899510aac6900a92d7b405a98740d38217ce14cc31dd88743b08654c1e57b0**. The prior read-only remote inspection remains at `4e0367e4e330284fa6d40d935ee8478adee762e7a755fcc675e486129ae57f37`; Branch Inventory v1 remains at `940bedfc095067986d0aadbc7c3a66b38946857c7ee45f52295758c47188dafa`.
-- User-reported Windows validation after pulling the corrected test commit `83899510aac6900a92d7b405a98740d38217ce14cc31dd88743b08654c1e57b0`: focused `tests/test_remote_worktrees.py` — **12 passed in 94.57s**; combined `tests/test_remote_branches.py tests/test_remote_worktrees.py` — **22 passed, 5 subtests passed in 143.89s**; full `pytest -q` — **121 passed, 1 skipped, 9 subtests passed in 427.99s**; `python -m compileall -q src tests` returned successfully with no diagnostics. The sole skip is `tests/test_registry.py:114`, where Windows denied directory-symlink creation with `WinError 1314`. This validates the complete current suite on the user's Windows checkout; it is not hosted CI evidence.
-- `python -m compileall -q git_branch_manager tests` passed for that isolated snapshot. This is not a full-project compile result.
-- Latest user-reported Windows validation for the previous remote-inspection code (before the remote-worktree creation slice): focused suite **10 passed, 5 subtests passed in 33.01s**; full suite **109 passed, 1 skipped, 9 subtests passed in 362.58s**; compilation completed successfully. The single skip is `tests/test_registry.py:114`, where directory-symlink creation is unavailable to the Windows account (`WinError 1314`). These results do not validate the newly added remote-worktree creation code.
-- `main` archive HEAD: **bdccde84da83e4d16dd2fd9ad67ee3cc5b44ce575fb9431fc09729325daa12fa**. The nine archive files remain there; no generated build/cache artifacts remain.
-- No open pull requests were found. No push workflow run was returned for the new commit. GitHub Actions usage remains exhausted; do not trigger or rerun workflows.
-- FileSystem MCP remains unavailable by explicit project instruction and has not been used.
+- Latest verified branch HEAD before this goal-file update: **34317236cfdfb9ecd3f4d24d684fb567b57b987edf71b3dd8622a19d2d2c0480**; this is a documentation-only checkpoint following the lifecycle code commits.
+- Lifecycle-review source commit: **553113dc099a81f09a5fe52769cb83545ce1c62cf4fd5c55df1ab67d2657610a**.
+- Lifecycle-review test commit: **e725f4362f2a6ad17f6789e8ac3d1a08319277f1279983a5b19cdd5898e684ab**.
+- Public package export commit: **34317236cfdfb9ecd3f4d24d684fb567b57b987edf71b3dd8622a19d2d2c0480**.
+- Exact verified Git blob SHAs for the focused snapshot: `git.py` **4c77ed0f72a6b9676e68110800261722fc5db1c6894387b9d8351f6032cfde0c**; `worktrees.py` **0566dadd7656614a8e6245b9658ef2d307edc63b8b561b1c52047fd787fadbad**; `lifecycle_review.py` **b92a41b7c17f40783411320964c91f5de0473ceacb9375d290401d313bf0b8a9**; `tests/test_lifecycle_review.py` **ddb64eb363e2f5a4c9541ebdbadf184a60628b37aa60233c8eb26b57703924ba**.
+- Focused local evidence (Python 3.13.5 / Git 2.47.3): `pytest -q tests/test_lifecycle_review.py` — **6 passed in 1.24s**; source/test `compileall` succeeded. The snapshot contained the exact byte-verified dependencies and focused test files, but not every repository module. This is not full-suite or Windows evidence.
+- The reviewer classifies prunable, missing, non-directory, detached and locked worktrees separately; preserves Git's exact lock/prunable reasons; keeps worktree warnings separate from unattached-branch candidates; and excludes branches still associated with a missing/prunable registered worktree.
+- The non-mutation test verifies one inventory call, only the three read-only inventory Git commands, and unchanged refs, HEAD, index, worktree registrations, status and tracked file contents.
+- Prior Windows validation for the remote-worktree-creation slice remains **121 passed, 1 environment-limited symlink skip, 9 subtests passed**, with `compileall` successful. It does not cover this new lifecycle-review code.
+- `main` archive HEAD at session start: **46bf6a6229d3171943f8e913aea9b216ad2886558502ed16f5db823dfceb4586**; preserved.
+- No open pull requests were found. GitHub Actions usage remains exhausted; no workflows were run. FileSystem MCP remains prohibited and unused.
 
 ## Next Action
 
-The remote-worktree creation slice is now validated on Windows. Continue the branch/worktree lifecycle milestone with a strictly read-only lifecycle review projection; do not add cleanup or deletion operations.
+The read-only lifecycle review projection is committed on `development`. The next gate is validation against the user's complete Windows checkout.
 
-1. Inspect the existing `BranchInventory`, `WorktreeInfo` and remote-inspection result models to avoid duplicating their state.
-2. Define typed review records for worktrees marked prunable or whose registered path is missing, and for unattached local branches as informational attachable candidates. Preserve exact paths, refs, commit IDs and Git-supplied reasons.
-3. Keep warnings distinct from informational candidates. A review record must never itself trigger an operation or imply that data is safe to delete.
-4. Add Git-backed tests for normal, missing-path, prunable, detached and unattached-branch cases. Assert the review operation leaves refs, HEAD, worktree registration, index and files unchanged and makes no fetch/prune/delete calls.
-5. Validate the focused and full suites on Windows before considering the slice complete. Do not trigger GitHub Actions while usage is exhausted.
+1. Pull the latest `development` branch in GitHub Desktop.
+2. Run `pytest -q tests/test_lifecycle_review.py`, then the complete `pytest -q` suite and `python -m compileall -q src tests`.
+3. Fix any platform-specific failures and record the exact Windows results. Keep the branch/worktree milestone open until this validation is recorded.
 
-The overall application goal remains ACTIVE. Bulk sync, event-driven detection, desktop UI, Windows installation/integration and end-to-end release readiness remain incomplete.
+Do not trigger GitHub Actions while usage is exhausted. Do not add cleanup, pruning, branch deletion or filesystem deletion operations. The overall project goal remains ACTIVE; safe bulk-sync completeness, event-driven detection, desktop UI, Windows integration and release readiness remain incomplete.
+
 ## Change History
+
+- 2026-12-30 — Implemented and committed the read-only worktree lifecycle review projection, tests and public exports. Six focused Git-backed tests passed in a byte-verified Linux snapshot and compileall succeeded. Full package suite and Windows validation remain outstanding. No lifecycle deletion/pruning actions were introduced.
+
+
 
 - 2026-12-30 — User-reported Windows validation completed for reviewed remote-tracking branch/worktree creation after test-only correction `83899510aac6900a92d7b405a98740d38217ce14cc31dd88743b08654c1e57b0`: focused creation suite 12 passed; both remote suites 22 passed / 5 subtests passed; full suite 121 passed / 1 environment-limited symlink skip / 9 subtests passed; `compileall -q src tests` succeeded. No production code changed for the Windows assertion fix. Hosted Actions were not run. Next: design and implement a strictly read-only lifecycle review projection; do not add deletion or pruning.
 
