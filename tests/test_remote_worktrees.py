@@ -51,7 +51,7 @@ class RemoteWorktreeCoordinatorTests(unittest.TestCase):
         self.assertEqual(plan.expected_commit, self.expected)
         self.assertEqual(plan.remote_tracking_ref, "refs/remotes/origin/remote/feature")
         self.assertEqual(plan.repository, self.repository.resolve())
-                # The coordinator resolves the existing parent before storing the
+        # The coordinator resolves the existing parent before storing the
         # destination, which also normalizes Windows 8.3 path aliases.
         self.assertEqual(plan.destination, self.parent.resolve() / "feature checkout")
         self.assertEqual(before_head, git(self.repository, "rev-parse", "HEAD"))
