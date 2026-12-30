@@ -505,37 +505,59 @@ Results against those exact source/test bytes:
 - Record exact Windows results. Keep the branch/worktree-management milestone and overall project goal ACTIVE until the full validation gate is satisfied.
 - GitHub Actions usage remains exhausted; do not trigger or rerun workflows. FileSystem MCP remains prohibited and unused. `main` remains read-only.
 
-## Latest session update — 2026-12-30 (Windows lifecycle-review path assertion correction)
+## Latest session update — 2026-12-30 (Windows permission-mock recursion correction)
 
-### User-reported Windows validation before the fix
+### Verified GitHub state
 
-- Focused command `pytest -q tests/test_lifecycle_review.py`: **3 passed, 3 failed in 17.40s**.
-- Full command `pytest -q`: **124 passed, 3 failed, 1 skipped, 9 subtests passed in 514.09s**.
+- Repository: `harinandan31415-hub/Git-Branch-Manager`; implementation branch: `development`; `main` remains the read-only archive.
+- Live `development` HEAD before this correction: `82a10f80e2af9c2d789f154074c1fa376d225d31d2d25f0d6e54fd9c453176c8`.
+- `main` HEAD: `46bf6a6229d3171943f8e913aea9b216ad2886558502ed16f5db823dfceb4586`; no writes were made to it.
+- Re-enumerated `main/Our Chats on this project/`: 10 files are present — the master index and `Git Branch Manager 0.md` through `Git Branch Manager 8.md`. The master index's title and metadata refer to an unrelated story-world index, so it is only a navigation artifact; `Git Branch Manager 0.md` confirms the original product requirements (Python core, PowerShell Windows integration, GitHub Desktop-first workflow, multiple Git worktrees and event-driven bidirectional sync without continuous scanning).
+- Read `AI_CONTEXT.md`, `docs/ACTIVE_GOAL.md`, this handoff, the index and original conversation 0; current code and explicit constraints remain consistent with them.
+- No open pull requests were found. The last checked combined status and push-workflow results for `82a10f8...` were empty; this is **not** a passing CI result. Actions usage remains exhausted, so no workflow was triggered.
+
+### Latest user-reported Windows validation
+
+Against the previous test-only correction (`1c301b3...`):
+
+- Focused command `pytest -q tests/test_lifecycle_review.py`: **5 passed, 1 failed in 18.94s**.
+- Full command `pytest -q`: **126 passed, 1 failed, 1 skipped, 9 subtests passed in 551.34s**.
 - `python -m compileall -q src tests`: completed successfully.
-- The only skip is `tests/test_registry.py:114`, because Windows denied directory-symlink creation with `WinError 1314`.
+- Both failures are the same single test: `LifecycleReviewTests.test_permission_failure_is_an_explicit_error_not_missing`.
+- Root cause: the mock patched `Path.stat()` and then called `path.samefile(target)`; `Path.samefile()` internally calls `Path.stat()`, re-entering the mock until `RecursionError`. This is a test-double defect, not evidence of a production lifecycle-review failure.
+- The only skipped test remains `tests/test_registry.py:114` because Windows denied directory-symlink creation with `WinError 1314`.
 
-### Failure analysis and test-only correction
+### Test-only correction committed
 
-All three failures are caused by lexical comparison of two path spellings that refer to the same Windows filesystem location:
+- Commit: `ec06e032e68f7d21e143821433e7304cac3ac01c621c2364648c97f9609e7329` — `test: avoid recursive stat mock in lifecycle permission test [skip ci]`.
+- The test now creates its single inventory snapshot and precomputes the normalized absolute path keys for worktrees that identify the target directory using `Path.samefile()` **before** entering the `Path.stat()` patch.
+- While `Path.stat()` is patched, the mock compares only `os.path.normcase(os.path.abspath(os.fspath(path)))` against those precomputed keys; it never calls `samefile()` from inside the patched method. The final exception-path identity assertion remains after the patch context exits.
+- The resulting GitHub file blob was fetched and verified: `tests/test_lifecycle_review.py` SHA-256 blob `61d5f9de478b606ec7aeb1c303ba2d20a70ee73f1d6dd4fcb768d9a1f56aeb6a`.
+- Production code in `src/git_branch_manager/lifecycle_review.py` is unchanged. No cleanup, prune, branch deletion, worktree deletion, unlock, fetch or checkout operation was added.
+- Updated `docs/ACTIVE_GOAL.md` in documentation-only commit `68481a028c208cad2a8599a2cca05223569cd3707f4df22bd46dbaafaf68a424`. It records the precise failed result, recursion cause, test fix, and new validation gate.
 
-1. Locked/detached lookup compared `WorktreeInfo.path == locked_path/detached_path`. The expected path from tempfile may use the 8.3 alias while Git's porcelain output reports the long path. Changed both lookups to `Path.samefile()`.
-2. The missing-path assertion compared the raw 8.3 path with Git's long spelling. Because the leaf intentionally no longer exists, changed the expected value to `stale_path.parent.resolve() / stale_path.name`, resolving the existing parent without requiring the missing leaf to exist.
-3. The permission-error test mock compared `path == target` and did not match the same directory under its other spelling. Changed the mock to `path.samefile(target)`; the exception path assertion also uses filesystem identity.
+### Validation status
 
-Test-only commit: `1c301b3f0db2726a4dd6e57cdc4378c11271f256b3bd13d262ccaee45aa35f58` (`test: normalize Windows worktree path comparisons [skip ci]`). The production lifecycle reviewer was not changed. The tests still assert the real warning kinds, exact Git reason preservation, missing/prunable branch association, detached HEAD, permission-error propagation and non-mutation.
-
-### Validation status after correction
-
-- The corrected test file was fetched back from GitHub and its blob SHA verified as `97af9452e51ffb0129a6185ced11f1dc1aae4a5eac6d0f2c2d2165249914edb9`.
-- **Post-fix Windows tests have not yet been run.** Do not report the three test failures as resolved until the user reruns the focused and full suites against the fix commit.
-- No production code changes, Actions workflows, or FileSystem MCP use occurred.
+- The latest correction has **not yet been run** on Windows. Do not report the lifecycle-review slice as passing or complete.
+- The prior six-pass Linux focused snapshot was not a full package, full-suite or Windows validation.
+- The earlier Windows full-suite result (121 passed, 1 environment-limited skip, 9 subtests) applies to the previous remote-worktree feature only.
+- No production source changed for these two test corrections. No GitHub Actions run was triggered. FileSystem MCP remains prohibited and unused.
 
 ### Next action
 
-1. Pull the latest `development` branch in GitHub Desktop.
-2. Run `pytest -q tests/test_lifecycle_review.py`.
-3. Run full `pytest -q` and `python -m compileall -q src tests`.
-4. Record exact results and investigate any remaining actual implementation failure without weakening invariants.
+1. In GitHub Desktop, select **Git Branch Manager**, confirm **development**, click **Fetch origin**, then **Pull origin**. The pull must include `ec06e032` and the active-goal documentation update `68481a02`.
+2. Run the focused lifecycle tests first:
+   ```powershell
+   .\.venv\Scripts\python.exe -W error::ResourceWarning -m pytest -q tests/test_lifecycle_review.py
+   ```
+3. Only if the focused test passes, run the full suite:
+   ```powershell
+   .\.venv\Scripts\python.exe -W error::ResourceWarning -m pytest -q
+   ```
+4. Run compilation:
+   ```powershell
+   .\.venv\Scripts\python.exe -m compileall -q src tests
+   ```
+5. Report exact outputs. If the focused test still fails, inspect the test and actual exception carefully; do not weaken assertions or alter production behaviour merely to satisfy the mock.
 
-The overall goal remains ACTIVE. Preserve `main`, do not trigger GitHub Actions while usage is exhausted, and do not add lifecycle cleanup/delete/prune operations.
-
+Keep the overall project goal ACTIVE. Preserve `main`, do not trigger GitHub Actions until the user confirms usage is available again, and do not use FileSystem MCP.
