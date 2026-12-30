@@ -231,17 +231,25 @@ class SyncCoordinator:
         *,
         expected_branch: str | None = None,
         expected_upstream: str | None = None,
+        expected_head: str | None = None,
+        expected_upstream_head: str | None = None,
         on_started: Callable[[], None] | None = None,
     ) -> SyncOperationResult:
-        """Refresh, re-plan and execute one approved action if it is still safe.
+        """Refresh and execute only the exact commit pair shown in a preview.
 
-        The caller must pass the action shown in the latest preview. Optional
-        branch/upstream expectations bind a bulk operation to the exact
-        worktree identity shown in that preview. The method refreshes the
-        upstream while holding a per-branch lock and refuses stale approvals.
+        Branch, upstream, local HEAD and cached upstream HEAD expectations bind
+        the operation to one immutable preview. The upstream is fetched under
+        the branch lock; if either commit ID differs afterwards, execution is
+        rejected even when the proposed action still has the same label.
         """
         if not isinstance(expected_action, SyncAction) or expected_action not in {SyncAction.PUSH, SyncAction.FAST_FORWARD}:
             raise ValueError("Only an explicitly previewed push or fast-forward may be executed")
+        if not isinstance(expected_head, str) or not expected_head:
+            raise ValueError("A previewed local HEAD commit ID is required")
+        if expected_upstream_head is not None and (
+            not isinstance(expected_upstream_head, str) or not expected_upstream_head
+        ):
+            raise ValueError("expected_upstream_head must be a non-empty commit ID or None")
         if on_started is not None and not callable(on_started):
             raise TypeError("on_started must be callable")
         operation = SyncOperation.PUSH if expected_action is SyncAction.PUSH else SyncOperation.FAST_FORWARD
@@ -262,12 +270,24 @@ class SyncCoordinator:
                 self._assert_executable(worktree)
                 before = self.status_service._inspect_worktree(worktree)
                 self._assert_clean(before)
+                if before.head != expected_head:
+                    raise SyncSafetyError(
+                        "The local HEAD commit changed since the preview; review a fresh preview before syncing."
+                    )
                 if expected_upstream is not None and before.upstream != expected_upstream:
                     raise SyncSafetyError(
                         f"Previewed upstream '{expected_upstream}' changed to "
                         f"'{before.upstream or 'none'}'; rebuild the preview before retrying."
                     )
                 remote, remote_ref, upstream_ref = self._upstream_refs(manager.repository, worktree)
+                if expected_upstream_head is None:
+                    raise SyncSafetyError(
+                        "The preview did not capture the configured upstream commit; rebuild the preview before syncing."
+                    )
+                if before.upstream_head != expected_upstream_head:
+                    raise SyncSafetyError(
+                        "The cached upstream commit changed since the preview; review a fresh preview before syncing."
+                    )
                 self._assert_same_branch(worktree, self._current_worktree(manager, worktree.path))
 
                 # Journal RUNNING while holding the lock, before Git can mutate refs.
@@ -282,6 +302,14 @@ class SyncCoordinator:
                     raise SyncSafetyError("The branch upstream changed during fetch; review the branch configuration and retry")
                 fresh_status = self.status_service._inspect_worktree(current)
                 self._assert_clean(fresh_status)
+                if fresh_status.head != expected_head:
+                    raise SyncSafetyError(
+                        "The local HEAD commit changed during refresh; the approved commit was not synchronized."
+                    )
+                if fresh_status.upstream_head != expected_upstream_head:
+                    raise SyncSafetyError(
+                        "The upstream commit changed after the preview; review a fresh preview before syncing."
+                    )
                 if expected_upstream is not None and fresh_status.upstream != expected_upstream:
                     raise SyncSafetyError(
                         f"Previewed upstream '{expected_upstream}' changed during validation; "
@@ -296,11 +324,13 @@ class SyncCoordinator:
                     )
 
                 current_head = self._head(manager.repository, branch)
-                if current.head != current_head:
-                    raise SyncSafetyError("The checked-out branch moved during validation; refresh status and preview again")
+                if current_head != expected_head or current.head != current_head:
+                    raise SyncSafetyError(
+                        "The checked-out branch moved during validation; the previewed commit was not synchronized."
+                    )
 
                 if expected_action is SyncAction.PUSH:
-                    self._push(manager.repository, remote, remote_ref, current_head, branch)
+                    self._push(manager.repository, remote, remote_ref, expected_head, branch)
                     # Refresh the tracking ref after a successful push so returned status is current.
                     try:
                         self._fetch_upstream(manager.repository, remote, remote_ref, upstream_ref)
@@ -311,6 +341,10 @@ class SyncCoordinator:
                     target = self._upstream_head(manager.repository, upstream_ref)
                 else:
                     target = self._upstream_head(manager.repository, upstream_ref)
+                    if target != expected_upstream_head:
+                        raise SyncSafetyError(
+                            "The upstream commit changed during final validation; review a fresh preview before fast-forwarding."
+                        )
                     ancestry = self.runner.run(
                         ["merge-base", "--is-ancestor", current_head, target],
                         cwd=manager.repository,
