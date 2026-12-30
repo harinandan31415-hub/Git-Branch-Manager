@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import tempfile
@@ -127,15 +128,22 @@ class LifecycleReviewTests(unittest.TestCase):
     def test_permission_failure_is_an_explicit_error_not_missing(self) -> None:
         target = self.repository
         original_stat = Path.stat
-
-        def guarded_stat(path: Path, *args, **kwargs):
-            # Path equality is lexical; samefile also recognizes Windows 8.3 aliases.
-            if path.samefile(target):
-                raise PermissionError("access denied by test")
-            return original_stat(path, *args, **kwargs)
-
         inventory = self.manager.inventory_branches()
         self.manager.inventory_branches = lambda: inventory
+
+        # Resolve filesystem identity before patching Path.stat; samefile calls stat itself.
+        target_path_keys = {
+            os.path.normcase(os.path.abspath(os.fspath(worktree.path)))
+            for worktree in inventory.worktrees
+            if worktree.path.samefile(target)
+        }
+        self.assertTrue(target_path_keys)
+
+        def guarded_stat(path: Path, *args, **kwargs):
+            path_key = os.path.normcase(os.path.abspath(os.fspath(path)))
+            if path_key in target_path_keys:
+                raise PermissionError("access denied by test")
+            return original_stat(path, *args, **kwargs)
         with patch.object(Path, "stat", guarded_stat):
             with self.assertRaises(WorktreeLifecycleReviewError) as raised:
                 self.reviewer.review()
