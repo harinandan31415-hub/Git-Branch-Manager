@@ -14,7 +14,7 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 - [x] **Repository onboarding core:** Register existing local repositories without replacing them, explicitly discover repositories under a configured Projects root, deduplicate linked worktrees by shared Git common directory, and remove registrations without deleting any repository/worktree files. Desktop onboarding UI and health monitoring remain part of the separate desktop milestone.
 - [x] **Read-only status and sync preview:** Enumerate registered worktrees; report dirty state, upstream and local ahead/behind counts; verify fast-forward ancestry; and create a deterministic non-mutating preview. The service uses cached refs only and does not fetch, push, pull or edit worktree state.
 - [x] **Single-worktree guarded sync execution:** Explicitly refresh one configured upstream, revalidate the approved action under a cross-process branch lock, push the reviewed commit normally or fast-forward with `--ff-only`, and refuse unsafe/stale states. This does not complete bulk synchronization.
-- [ ] **Branch/worktree management:** Discover remote/local branches; create missing worktrees; report current branch, path and tracking state; identify new, deleted and renamed remote branches; make potentially destructive cleanup review-only.
+- [ ] **Branch/worktree management:** Discover remote/local branches; create missing worktrees; report current branch, path and tracking state; identify new, deleted and renamed remote branches; make potentially destructive cleanup review-only. Cached local/remote branch inventory is implemented. A separate read-only advertised-branch inspection is implemented at `4e0367e4e330284fa6d40d935ee8478adee762e7a755fcc675e486129ae57f37`; its 10 focused local integration tests passed. Windows validation is pending, and reviewed remote-worktree creation/lifecycle review remain.
 - [ ] **Safe bulk operations:** Provide previewable fetch, status, safe update and push operations across selected/all repositories and branches, with per-branch results. Never force-push, silently overwrite uncommitted work or overwrite remote commits.
 - [ ] **Useful status and diagnostics:** Report dirty/clean state, ahead/behind counts, divergence, conflicts, stale/orphaned worktrees, missing remotes and actionable error reasons.
 - [ ] **Configurable synchronization modes:** Support manual mode, push-after-manual-commit mode and full-auto mode. Full-auto must batch distinct changed files using configurable quiet/debounce periods and thresholds before creating a commit and pushing; it must not commit each raw filesystem notification independently.
@@ -81,30 +81,43 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 ## Current Checkpoint
 
 - Repository: **harinandan31415-hub/Git-Branch-Manager**
-- Active working branch: **development**. **main** remains the conversation-archive branch; do not place implementation or project-context commits there.
-- Development HEAD at the start of archive reconciliation: **f5fd41eb263d36eee87b7dbe321d941094d1d8788f2c7d9846acb61272c21c30** (Undo). Its parent **8602b9d874cf94c057fdce130e2d16115c98556725ae81f3391626fb5391c5d6** (Chat Update) temporarily added the nine archive files to development; the Undo commit removed them. The current development root has no archive folder. Documentation-only reconciliation commits **a054aff843fdcdf3e03f57560244f65ed2c0869e97ca130f064e40ee4f2fb8d5** and **536a645dc8a7f21d8c3cd2583a814dc8b04cc6d984d8fb981890239753f148f2** followed; neither changed application source.
-- Latest implementation checkpoint: **940bedfc095067986d0aadbc7c3a66b38946857c7ee45f52295758c47188dafa** (read-only local/cached remote branch inventory). Latest test-only fix: **522d6bf2bd66ee66633a29e51954a2e906e444d1714e56daef6838379d65bc47**; later development commits are documentation-only or archive add/remove operations. No application source changed after the validated test checkpoint.
-- User-reported Windows regression results: focused tests **2 passed in 7.01s**; full suite **99 passed, 1 skipped, 4 subtests passed in 147.44s**. The one skip is the directory-symlink privilege limitation (WinError 1314), not a failing assertion.
-- User-reported python -m compileall -q src tests completed successfully. Both the source distribution and wheel built successfully. No application-source changes were made after these validations.
-- main archive HEAD: **bdccde84da83e4d16dd2fd9ad67ee3cc5b44ce575fb9431fc09729325daa12fa**. It contains 00_ALL_PROMPTS_MASTER_INDEX.md and transcripts Git Branch Manager 0.md through Git Branch Manager 7.md. The archive cleanup commit corrected the imported Story World/canon metadata, preserved the transcript bodies, and removed **32** generated build/cache files accidentally added by the latest upload (dist/, .egg-info/, and __pycache__/). A follow-up tree inspection confirmed no generated artifacts remain.
-- No open pull requests were found. GitHub Actions runs **52704164133** (commit 8602b9d…) and **52704260829** (commit f5fd41e…) ended in failure after the accidental archive add/remove pushes. No combined status checks were returned. These are not passing CI evidence; Actions usage remains exhausted, so do not trigger or rerun workflows.
+- Active working branch: **development**. **main** remains the read-only conversation-archive branch.
+- Current development HEAD: **4e0367e4e330284fa6d40d935ee8478adee762e7a755fcc675e486129ae57f37** — `feat: add read-only remote branch inspection [skip ci]`.
+- Latest implementation checkpoint: **4e0367e4e330284fa6d40d935ee8478adee762e7a755fcc675e486129ae57f37**. This adds `RemoteBranchInspector`, typed advertised/cached branch records, four branch-state classifications, unique same-tip rename hints, strict parser/remote validation and 10 focused Git-backed tests. The previous implementation checkpoint remains Branch Inventory v1 at **940bedfc095067986d0aadbc7c3a66b38946857c7ee45f52295758c47188dafa**.
+- Local focused validation: **10 passed** using Python 3.13.5 and Git 2.47.3 in an isolated snapshot. The snapshot's `git.py`, `worktrees.py` and `tests/helpers.py` matched the live GitHub blob SHA-256 values; the new service and test files were uploaded with matching local/GitHub blob hashes. The snapshot used a minimal package-export shim rather than the full package tree, so full-project import/suite validation remains outstanding.
+- `python -m compileall -q git_branch_manager tests` passed for that isolated snapshot. This is not a full-project compile result.
+- User-reported prior Windows validation, before this new feature, remains: focused path regressions **2 passed in 7.01s**; prior full suite **99 passed, 1 skipped, 4 subtests passed in 147.44s**; the skip is the directory-symlink privilege limitation (`WinError 1314`). Those results do not validate this new feature.
+- `main` archive HEAD: **bdccde84da83e4d16dd2fd9ad67ee3cc5b44ce575fb9431fc09729325daa12fa**. The nine archive files remain there; no generated build/cache artifacts remain.
+- No open pull requests were found. No push workflow run was returned for the new commit. GitHub Actions usage remains exhausted; do not trigger or rerun workflows.
 - FileSystem MCP remains unavailable by explicit project instruction and has not been used.
 
 ## Next Action
 
-Implement the documented **read-only remote advertised-branch inspection** as a separate slice from cached inventory_branches().
+Validate this feature on the user's Windows checkout before starting another implementation slice.
 
-1. Inspect the current GitRunner, WorktreeManager API and branch inventory types before editing.
-2. Add a typed result model that preserves the selected configured remote, advertised refs, cached comparison refs and classification records.
-3. Resolve and validate a configured remote **name** before running git ls-remote --heads <remote-name> through GitRunner; do not accept arbitrary URLs or invoke shell/subprocess directly.
-4. Parse and validate the entire response atomically. Distinguish successful empty output from authentication, transport and timeout failures; never return partial results on malformed output.
-5. Compare to cached remote-tracking refs without fetching or mutating any refs. Classify unchanged, new, updated and no-longer-advertised branches. Generate possible rename hints only for unique same-remote/same-tip pairs, clearly marked for review.
-6. Add deterministic tests using temporary local bare remotes for all classifications, empty remote, error/timeout/malformed/duplicate records, nested branch names, multiple remotes and ref/HEAD/index/worktree immutability.
-7. Keep branch deletion, pruning, retargeting and worktree creation out of this slice. Record exact validation evidence. Do not trigger GitHub Actions while usage is exhausted.
+1. In GitHub Desktop, select **Git Branch Manager**, confirm branch **development**, click **Fetch origin**, then **Pull origin**. Confirm the latest commit starts with `4e0367e`.
+2. Open PowerShell in the repository folder and run the focused tests:
+   ```powershell
+   .\.venv\Scripts\python.exe -W error::ResourceWarning -m pytest -q tests/test_remote_branches.py
+   ```
+   Expected: **10 passed**.
+3. Run the full suite:
+   ```powershell
+   .\.venv\Scripts\python.exe -W error::ResourceWarning -m pytest -q
+   ```
+   Record the exact result; do not assume the previous 99-pass result carries over.
+4. Run compilation:
+   ```powershell
+   .\.venv\Scripts\python.exe -m compileall -q src tests
+   ```
+5. Report the focused result, full-suite summary and compilation outcome. Do not trigger GitHub Actions.
+6. After Windows validation, proceed to the next separately reviewed slice: remote-tracking branch to local branch/worktree creation with explicit destination, precondition revalidation and post-creation verification. Keep deletion/pruning out of scope.
 
-The Windows suite validates the current code/test checkpoint; it does not complete the broader bulk, branch/worktree, Windows end-to-end or release-readiness criteria. Keep the overall goal ACTIVE.
+The overall project goal remains ACTIVE.
  
 ## Change History
+
+- 2026-12-30 — Implemented read-only advertised remote-branch inspection on development at 4e0367e4e330284fa6d40d935ee8478adee762e7a755fcc675e486129ae57f37. Added RemoteBranchInspector, strict atomic ls-remote parsing, unchanged/new/updated/no-longer-advertised classifications and unique same-tip rename hints. Ten focused local Git-backed tests passed in an isolated snapshot; Windows and full-project validation are pending. GitHub Actions not triggered. Next: run the focused and full suites on Windows before implementing reviewed remote-tracking worktree creation.
 
 - 2026-12-30 — Reconciled live repository state after archive upload cleanup: development is at f5fd41eb263d36eee87b7dbe321d941094d1d8788f2c7d9846acb61272c21c30; the temporary archive add/remove commits did not change source. main is at bdccde84da83e4d16dd2fd9ad67ee3cc5b44ce575fb9431fc09729325daa12fa after removing 32 accidental generated artifacts and correcting archive metadata. Windows suite remains 99 passed, 1 environment-limited skip, 4 subtests passed; hosted CI remains unavailable/unverified. Next: read-only remote advertised-branch inspection.
 

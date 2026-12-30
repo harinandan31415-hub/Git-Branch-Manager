@@ -11,7 +11,7 @@
 - `main` is preserved; do not make implementation or context commits there.
 - Initial commit before project setup: `de8f3d7ec933a0af4fb5374bcee3f82fbef0e5141e64a2e1c84affe68a43a8c7`
 - Goal/context bootstrap checkpoint: `c1a8931dc429ca64482f99b958c8772a2107286e1ba63494f3e72e6617f02813` (documentation-only)
-- Latest code checkpoint: `940bedfc095067986d0aadbc7c3a66b38946857c7ee45f52295758c47188dafa` (`feat: add read-only local and remote branch inventory [skip ci]`) on `development`; preserve `main`.
+- Latest code checkpoint: `4e0367e4e330284fa6d40d935ee8478adee762e7a755fcc675e486129ae57f37` (`feat: add read-only remote branch inspection [skip ci]`) on `development`; previous inventory checkpoint: `940bedfc095067986d0aadbc7c3a66b38946857c7ee45f52295758c47188dafa`. Preserve `main` as the archive branch.
 - Latest goal/handoff updates are documentation-only commits on `development` after the code checkpoint.
 - Previous code checkpoint: `6b4ad5d67108c7e1eac40fab09936db9c413d0fff13ec80fe4dba67cc005019f`
 
@@ -65,7 +65,7 @@ The project is a Windows-first, multi-repository Git/worktree manager with safe 
 - At the start of archive reconciliation, development was at f5fd41eb263d36eee87b7dbe321d941094d1d8788f2c7d9846acb61272c21c30 (Undo), which reversed the preceding Chat Update commit 8602b9d874cf94c057fdce130e2d16115c98556725ae81f3391626fb5391c5d6 that temporarily added the nine conversation archive files to the wrong branch. The archive files are absent from development. Documentation-only reconciliation commits a054aff843fdcdf3e03f57560244f65ed2c0869e97ca130f064e40ee4f2fb8d5 and 536a645dc8a7f21d8c3cd2583a814dc8b04cc6d984d8fb981890239753f148f2 followed; no application source was changed.
 - The intended conversation archive is on main, now at bdccde84da83e4d16dd2fd9ad67ee3cc5b44ce575fb9431fc09729325daa12fa. It contains the master index and transcripts 0–7. The latest archive cleanup corrected the unrelated Story World/canon labels, preserved transcript bodies, and removed 32 accidentally uploaded generated files from dist/, .egg-info/, and __pycache__/. A fresh tree inspection confirmed no generated artifacts remain.
 - No open pull requests were found. Actions runs 52704164133 and 52704260829, associated with the accidental archive add/remove pushes, ended in failure. No combined status checks were returned. These results are not hosted test evidence. GitHub Actions usage is exhausted; do not trigger or rerun workflows.
-- The read-only remote advertised-head comparison, reviewed remote worktree creation, branch/worktree lifecycle review records, event processing, desktop UI and installation remain unimplemented.
+- Read-only remote advertised-head inspection is implemented at `4e0367e4e330284fa6d40d935ee8478adee762e7a755fcc675e486129ae57f37`: configured-remote validation, non-mutating `ls-remote`, atomic parsing, branch classifications and unique rename hints. Ten focused local Git-backed tests passed in an isolated snapshot; Windows/full-project validation is pending. Reviewed remote worktree creation, branch/worktree lifecycle review records, event processing, desktop UI and installation remain unimplemented.
 - Git installation details, minimum supported Git version, UI toolkit, batching defaults and remote webhook-relay hosting are not yet validated.
 - The event-driven remote path still needs a secure, reachable relay or verified alternative; a local filesystem watcher alone does not satisfy no-polling remote synchronization.
 - FileSystem MCP remains unavailable and has not been used. Windows end-to-end validation of the eventual desktop application remains outstanding.
@@ -83,7 +83,21 @@ The project is a Windows-first, multi-repository Git/worktree manager with safe 
 
 ## Next action
 
-When the local Windows filesystem bridge is available, validate the exact development checkout at HEAD `940bedfc095067986d0aadbc7c3a66b38946857c7ee45f52295758c47188dafa`: run the full unit/integration suite, `compileall` and package build, and record actual results. Then implement explicit, read-only remote advertised-head inspection separately from cached branch inventory. It must classify new, changed and disappeared remote heads for review without fetching, pruning, deleting branches or retargeting local worktrees. Add tests for offline/authentication failures and no local ref mutation. Keep GitHub Actions disabled while usage is exhausted.
+Validate the remote-branch-inspection implementation on Windows before adding another feature.
+
+1. In GitHub Desktop, select the Git Branch Manager repository, confirm branch `development`, Fetch origin and Pull origin. The latest commit should start with `4e0367e`.
+2. Run the focused tests in PowerShell:
+   ```powershell
+   .\.venv\Scripts\python.exe -W error::ResourceWarning -m pytest -q tests/test_remote_branches.py
+   ```
+   Expected: 10 passed.
+3. Run the full test suite:
+   ```powershell
+   .\.venv\Scripts\python.exe -W error::ResourceWarning -m pytest -q
+   ```
+4. Run `.\.venv\Scripts\python.exe -m compileall -q src tests`.
+5. Record the exact focused/full-suite/compile results. Do not trigger GitHub Actions while usage is exhausted.
+6. Once Windows validation passes, implement the next slice: explicit reviewed creation of a local branch and worktree from a selected remote-tracking ref, with exact destination, precondition revalidation and post-creation verification. No deletion/pruning.
 
 ## Resume instruction
 

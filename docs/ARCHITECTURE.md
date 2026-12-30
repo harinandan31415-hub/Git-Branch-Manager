@@ -162,6 +162,19 @@ Use temporary repositories and bare remotes to cover local/remote refs, symbolic
 
 ## Remote advertised-branch inspection — implementation contract
 
+### Implementation status — 2026-12-30
+
+Implemented on `development` at commit `4e0367e4e330284fa6d40d935ee8478adee762e7a755fcc675e486129ae57f37`.
+
+- Public API: `RemoteBranchInspector(worktree_manager).inspect(remote_name)`.
+- Resolves an exact configured remote name, then runs `git ls-remote --heads -- <remote-name>` through `GitRunner`. The option separator prevents a remote name from being parsed as a command option.
+- Validates every advertised record and branch ref atomically. Malformed, duplicate, invalid-object-ID and out-of-scope records fail the entire inspection.
+- Preserves advertised and cached snapshots, classifies unchanged/new/updated/no-longer-advertised branches, and provides unique same-tip rename hints separately from the branch-state records.
+- Does not fetch, prune, update remote-tracking refs, switch branches, create worktrees or delete anything.
+- Ten focused Git-backed tests passed locally on Python 3.13.5 / Git 2.47.3 in an isolated snapshot using the existing `GitRunner` and `WorktreeManager` source files. Full-project and Windows validation remain pending; the isolated snapshot did not include the complete package tree.
+- GitHub Actions was not run because the user's hosted Actions usage is exhausted.
+
+
 The next remote-state feature is a separate, explicitly invoked, read-only inspection. It must not be folded into `inventory_branches()`, because the normal inventory is intentionally offline and uses cached refs only.
 
 ### Query boundary
