@@ -99,7 +99,8 @@ class SyncCoordinatorTests(unittest.TestCase):
             sync_coordinator=self.coordinator,
         )
         preview = bulk.preview()
-        selected = tuple(item for item in preview.items if item.worktree_path == self.repo)
+        # Git may report a Windows 8.3 short path; select by filesystem identity.
+        selected = tuple(item for item in preview.items if item.worktree_path.samefile(self.repo))
         self.assertEqual(len(selected), 1)
 
         result = bulk.fetch_only(preview, selected)
