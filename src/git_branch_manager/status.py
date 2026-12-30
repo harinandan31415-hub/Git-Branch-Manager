@@ -149,6 +149,26 @@ class RepositoryStatusService:
         )
         return RepositoryStatus(repository, statuses, inventory=inventory)
 
+    def inspect_worktree(
+        self,
+        manager: WorktreeManager,
+        worktree: WorktreeInfo,
+    ) -> WorktreeStatus:
+        """Re-inspect one worktree with its current typed branch configuration."""
+        inventory = manager.inventory_branches()
+        branches = {item.name: item for item in inventory.local_branches}
+        cached_refs = {
+            *(item.ref for item in inventory.local_branches),
+            *(item.ref for item in inventory.remote_branches),
+        }
+        branch_info = branches.get(worktree.branch) if worktree.branch is not None else None
+        return self._inspect_worktree(
+            worktree,
+            branch_info,
+            configured_remotes=inventory.configured_remotes,
+            cached_refs=cached_refs,
+        )
+
     def _inspect_worktree(
         self,
         worktree: WorktreeInfo,

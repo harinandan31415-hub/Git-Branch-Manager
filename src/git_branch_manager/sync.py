@@ -201,7 +201,7 @@ class SyncCoordinator:
                 current = self._current_worktree(manager, worktree.path)
                 self._assert_same_branch(worktree, current)
                 self._assert_refreshable(current)
-                before = self.status_service._inspect_worktree(current)
+                before = self.status_service.inspect_worktree(manager, current)
                 if before.error:
                     raise SyncSafetyError(
                         f"Could not establish a safe worktree status before fetch: {before.error}"
@@ -219,7 +219,7 @@ class SyncCoordinator:
                 self._assert_same_branch(worktree, current)
                 if self._upstream_refs(manager.repository, current) != (remote, remote_ref, upstream_ref):
                     raise SyncSafetyError("The branch upstream changed during refresh; inspect it and retry")
-                after = self.status_service._inspect_worktree(current)
+                after = self.status_service.inspect_worktree(manager, current)
                 if expected_upstream is not None and after.upstream != expected_upstream:
                     raise SyncSafetyError("The configured upstream changed during fetch; rebuild the preview.")
                 if after.error:
