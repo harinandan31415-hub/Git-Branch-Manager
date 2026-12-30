@@ -27,6 +27,8 @@ def item(name: str, action: SyncAction = SyncAction.PUSH) -> SyncPlanItem:
         behind=1 if action is SyncAction.FAST_FORWARD else 0,
         action=action,
         reason="eligible test item",
+        head="a" * 40,
+        upstream_head="b" * 40,
     )
 
 
@@ -57,7 +59,7 @@ class FakeSyncCoordinator:
         self.items = {candidate.worktree_path: candidate for candidate in items}
         self.failures = failures or set()
         self.exceptions = exceptions or set()
-        self.calls: list[tuple[Path, SyncAction, str | None, str | None]] = []
+        self.calls: list[tuple[Path, SyncAction, str | None, str | None, str | None, str | None]] = []
         self.refresh_calls: list[tuple[Path, str | None, str | None]] = []
         self.busy = False
 
@@ -68,9 +70,14 @@ class FakeSyncCoordinator:
         *,
         expected_branch: str | None = None,
         expected_upstream: str | None = None,
+        expected_head: str | None = None,
+        expected_upstream_head: str | None = None,
         on_started=None,
     ) -> SyncOperationResult:
-        self.calls.append((path, action, expected_branch, expected_upstream))
+        self.calls.append((
+            path, action, expected_branch, expected_upstream,
+            expected_head, expected_upstream_head,
+        ))
         if on_started is not None:
             on_started()
         if path in self.exceptions:
@@ -151,7 +158,10 @@ class BulkSyncCoordinatorTests(unittest.TestCase):
         self.assertEqual(outcome.failed, 0)
         self.assertEqual(
             self.executor.calls[0][2:],
-            (self.first.branch, self.first.upstream),
+            (
+                self.first.branch, self.first.upstream,
+                self.first.head, self.first.upstream_head,
+            ),
         )
         self.assertFalse(outcome.cancelled)
         batch = self.journal.get_batch(outcome.operation_id)
@@ -304,7 +314,7 @@ class BulkSyncCoordinatorTests(unittest.TestCase):
     def test_missing_preview_identity_is_rejected_before_execution(self) -> None:
         from dataclasses import replace
 
-        incomplete = replace(self.first, upstream=None)
+        incomplete = replace(self.first, upstream_head=None)
         plan = SyncPlan((incomplete,))
 
         with self.assertRaises(BulkSyncError):
