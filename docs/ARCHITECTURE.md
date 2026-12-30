@@ -106,6 +106,39 @@ These choices must be verified with focused prototypes and tests before being ma
 - The fetch-only path is separate: it may refresh selected configured upstream refs, including for dirty worktrees, but does not require commit-pair approval and never pushes or updates checked-out files.
 - Selected entries execute sequentially in preview order, regardless of UI selection order. A failed result or unexpected per-item exception is isolated; later selected worktrees still run. Cooperative cancellation is checked between worktrees and never interrupts a running Git command.
 - The result reports attempted outcomes, success/failure counts and items not started after cancellation. No implicit selection of all branches occurs.
+
+
+### Selected and all-eligible bulk result contract
+
+The next bulk-orchestration slice adds explicit all-eligible entry points while retaining the existing selected-item entry points. The names below are the intended service API; implementation may adjust spelling only to match established naming conventions without changing semantics.
+
+- `execute_all_eligible(preview, cancel_requested=...)` considers every item in the supplied immutable preview, but submits only items whose preview action is `PUSH` or verified `FAST_FORWARD`. `IN_SYNC` and non-target `SKIP` items are reported as skipped. `PAUSE` and `REVIEW` items are reported as needing review with the planner's reason. Missing approval identity on an otherwise executable item is a per-item needs-review result, not permission to weaken commit binding.
+- `fetch_all_eligible(preview, cancel_requested=...)` may refresh configured upstreams for clean or dirty worktrees. A dirty `PAUSE` item remains fetch-eligible only when its branch and configured upstream are present and its pause reason is the dirty-worktree condition. It must not fast-forward, push or alter checked-out files. An `IN_SYNC`, `PUSH` or `FAST_FORWARD` item with a configured upstream is also eligible for fetch. Detached/bare, locked, prunable, missing-upstream and uninspectable entries are not fetched; they receive explicit skipped or needs-review results. The implementation must rely on typed preview facts where available and conservatively leave ambiguous cases for review rather than infer eligibility from display text.
+- The existing `execute(preview, selected_items)` and `fetch_only(preview, selected_items)` contracts remain available. Selected-item order remains normalized to preview order; duplicate, foreign-preview and malformed selections remain rejected before any Git operation.
+
+Every run returns one deterministic item result per entry in the supplied preview, in preview order. Each item result carries the original `SyncPlanItem`, a terminal disposition, a human-readable reason, whether Git execution was actually started, and an optional `SyncOperationResult`. The dispositions are:
+
+| Disposition | Meaning |
+|---|---|
+| `not-selected` | Selected-mode operation; the preview item was not included by the caller |
+| `skipped` | Policy determines no operation is required or the item is outside the operation's safe scope |
+| `needs-review` | The preview is paused/ambiguous, a precondition cannot be proven, or a started operation ended in an uncertain state |
+| `not-started` | The item was eligible but cancellation was observed before its turn |
+| `succeeded` | The requested fetch, normal push or fast-forward completed and the coordinator returned its outcome |
+| `failed` | The requested operation failed before any Git mutation began, with the reason available to the caller |
+
+The report exposes attempted, succeeded, failed, skipped, needs-review and not-started counts, plus item collections derived from the single ordered result tuple. `attempted` is based on the journal's durable `started_at` marker, which is written while holding the branch lock immediately before the first external Git command; it is not inferred from whether an item has a result object. Post-start uncertainty is reported as `needs-review`, never as a safe-to-retry failure.
+
+### Journal persistence and aggregation
+
+- Persist one journal item for every preview item in the run, including skipped and not-selected entries. Use the existing preview snapshot fields (repository registration ID, repository name, path, branch/upstream when present, action, local/upstream object IDs, dirty/ahead/behind facts and planner reason). Missing branch/upstream values remain empty metadata strings and must never be interpreted as valid refs.
+- Add terminal item states `SKIPPED` and `NOT_SELECTED`. Keep `NOT_STARTED` for eligible items cancelled before their turn, `NEEDS_REVIEW` for paused/ambiguous or post-start uncertain outcomes, and preserve existing terminal states and recovery behaviour. No running item is ever automatically replayed.
+- Batch aggregation is deterministic: active `RUNNING` or `PENDING` items keep the batch active; any `NEEDS_REVIEW` or `INTERRUPTED` item makes the batch `NEEDS_REVIEW`; an all-skipped/not-selected/succeeded batch is `COMPLETED`; cancellation with no attempted mutation is `CANCELLED`; all-failed work is `FAILED`; and a mixture of successes with failures or cancellation is `PARTIAL`. An all-skipped or all-not-selected batch is a completed no-op, not a failure.
+- Empty previews are a no-op and do not create an empty journal batch. Journal writes and per-item finalization remain sequential and durable. If finalization is ambiguous, use durable readback; do not assume rollback or offer automatic retry.
+
+### Required orchestration regression coverage
+
+Use temporary Git repositories and bare remotes. Cover selected and all-eligible fetch/sync across multiple repositories and branches; dirty fetch-only with unchanged index/working files; no-upstream and detached/locked/prunable cases; in-sync and review-only dispositions; missing commit-pair identities; stale repository/branch/upstream/HEAD approvals; divergent histories; normal push and `--ff-only`; one branch failure followed by later safe work; cancellation before the first item and between items; full-preview journaling; and each batch aggregation class. Assert that every preview item appears exactly once in the report and journal, with no Git call for skipped, not-selected, needs-review or not-started items.
 - Recovery never blindly replays an unfinished Git mutation. The structured recovery report classifies each running journal item as marked-interrupted, lock-busy, registration-mismatch, branch-mismatch or inspection-failed. It marks an item interrupted only after the stored registration ID and checked-out branch match the current worktree and the matching branch lock is acquired. Lock-busy, registration-mismatch and branch-mismatch outcomes leave the journal item unchanged. If finalization raises, recovery rereads the durable journal state and reports a confirmed interrupted transition or an unresolved inspection failure; it never assumes a transaction rolled back and never retries Git work automatically.
 
 
