@@ -151,6 +151,10 @@ class BulkSyncCoordinator:
                 )
             if not item.branch or not item.upstream:
                 raise BulkSyncError("Every selected item must include its branch and configured upstream")
+            if sync_actions and (not item.head or not item.upstream_head):
+                raise BulkSyncError(
+                    "Every synchronization item must include the exact local and upstream commit IDs from its preview"
+                )
             selected_set.add(item)
 
         return tuple(item for item in preview.items if item in selected_set)
@@ -177,6 +181,8 @@ class BulkSyncCoordinator:
                 action="refresh-upstream" if operation == "bulk-fetch" else item.action.value,
                 snapshot={
                     "preview_action": item.action.value,
+                    "head": item.head,
+                    "upstream_head": item.upstream_head,
                     "dirty": item.dirty,
                     "ahead": item.ahead,
                     "behind": item.behind,
@@ -221,6 +227,8 @@ class BulkSyncCoordinator:
                         item.worktree_path,
                         expected_branch=item.branch,
                         expected_upstream=item.upstream,
+                        expected_head=item.head,
+                        expected_upstream_head=item.upstream_head,
                         on_started=mark_started,
                     )
                 else:
