@@ -248,3 +248,19 @@ On every future resume, re-enumerate `main/Our Chats on this project/`, read `00
 - Attempted to obtain an exact local `development` checkout through the supported container shell using Git clone. The environment could not resolve `github.com`; no checkout was created and no tests/builds were run. This is an environment/network limitation, not a repository failure.
 - FileSystem MCP remains prohibited because it is a custom MCP still under development. GitHub Actions remains prohibited while the user's usage limit is exhausted. No code was changed and no validation was claimed.
 - The next safe step remains obtaining an exact or byte-verified source snapshot through a supported execution route, then running the full unit/integration suite, `compileall` and package build. Read-only review of the remote-branch inspection design may continue meanwhile, but do not commit unvalidated code.
+
+
+## Latest resume update — 2026-12-30 (remote inspection contract)
+
+- Archive policy: the user clarified that the primary historical references are `00_ALL_PROMPTS_MASTER_INDEX.md` (navigation/index) and `Git Branch Manager 0.md` (foundational project requirements). Later numbered chats are mainly continuation prompts and should be read selectively when an unresolved decision or new substantive detail requires them.
+- Refined `AI_CONTEXT.md` in commit `576a71ece659217055e9f2c852ba2f5d3acf8a2d7595c00fd8bffc7de92252e5`.
+- Refined `docs/ACTIVE_GOAL.md` in commits `a1ec2763005996b40f276da7655e43c59e00e13a1dce042270cb887c4dce4318` and `92c049274331f78a1fb87b3c9174ddd07aea37b4638e2105951befeef6599d9c`.
+- Updated this handoff's archive rule and recorded the first local checkout attempt in commit `7a0d042b82f49711def449e6d40173d10762489e1d77c0d106a3ab7155908303`.
+- Added a detailed read-only remote advertised-branch inspection contract to `docs/ARCHITECTURE.md` in documentation-only commit `467ba1bdec400ce4eb8b0456c995485e04fcebc4e9f197ae702162d6e9800caf`. It specifies the configured-remote-only `git ls-remote --heads` boundary, explicit result classifications, failure-vs-empty distinction, non-mutation invariants, and focused bare-remote tests.
+- Static review of the current `GitRunner`, `WorktreeManager.inventory_branches()`, and `tests/test_branches.py` confirms the read-only inventory uses the existing non-shell GitRunner boundary and covers nested branch names, multiple remotes, symbolic remote HEAD, unattached branches, offline operation/ref immutability, and detached/locked worktrees. No implementation defect was confirmed in this read-only review; this is not execution/test evidence.
+- An exact local clone was attempted through the available container shell but failed because the environment could not resolve `github.com`. No code checkout was created; no test, compile or package-build command ran. FileSystem MCP was not used. GitHub Actions was not triggered.
+- The latest code checkpoint remains Branch Inventory v1 at `940bedfc095067986d0aadbc7c3a66b38946857c7ee45f52295758c47188dafa`. All changes in this session are documentation-only.
+
+### Next action
+
+Obtain a supported exact checkout or byte-verified source snapshot without FileSystem MCP. Run the complete unit/integration suite, `compileall` and package build, with results tied to the exact source SHA. Keep Actions disabled while usage is exhausted. Only after validation, implement the documented read-only remote advertised-head inspection and its local bare-remote tests. Do not infer branch deletion from transport/authentication failures and do not mutate refs during inspection.
