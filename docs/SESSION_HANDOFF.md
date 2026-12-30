@@ -757,7 +757,7 @@ Keep the goal ACTIVE and Safe Bulk Operations unchecked. Preserve main, do not u
 
 - Repository: `harinandan31415-hub/Git-Branch-Manager`.
 - Implementation branch: `development`.
-- Verified live `development` HEAD: `b1547c40812338519e6894179cdc6b202f7c93d2ddfcc09cae5b62c5fc423c5f` — `fix: bind interrupted recovery to repository identity [skip ci]`.
+- Validated source-code checkpoint: `b1547c40812338519e6894179cdc6b202f7c93d2ddfcc09cae5b62c5fc423c5f` — `fix: bind interrupted recovery to repository identity [skip ci]`. Subsequent commits are documentation-only; the live ref is rechecked at the end of this session.
 - The `development` branch is unprotected; no open pull requests were found.
 - Current `main` HEAD: `1ffa5fc8ba3ebe2c2308669d7f6d17d4760ba8c0027f5d6460687dd66fcf89b4`. This remains the read-only archive branch; it advanced through archive uploads, and no implementation/context changes were made to it in this session.
 - Re-enumerated `main/Our Chats on this project/`: transcripts `Git Branch Manager 0.md` through `Git Branch Manager 10.md` are present. Read the master index, original transcript 0 and new transcript 10. The master index's frontmatter/title is unrelated story-world metadata, so treat it only as a navigation aid; transcript 0 preserves the original product requirements and transcript 10 records the Windows validation supplied in this turn.
@@ -771,7 +771,7 @@ The user ran the commands against the latest `development` checkout:
 - Full suite with `-W error::ResourceWarning` — **134 passed, 1 skipped, 9 subtests passed in 538.99s (8:58)**.
 - `python -m compileall -q src tests` — completed successfully.
 - The only skip remains `tests/test_registry.py:114`, because Windows denied directory-symlink creation with `WinError 1314`.
-- This validates the recovery journal registration-identity guard introduced in `b1547c4), in addition to the previously validated commit-bound and repository-registration-bound sync approvals. The full suite result is user-reported Windows evidence; it is not a hosted Actions result.
+- This validates the recovery journal registration-identity guard introduced in `b1547c4`, in addition to the previously validated commit-bound and repository-registration-bound sync approvals. The full suite result is user-reported Windows evidence; it is not a hosted Actions result.
 
 ### Code review and next highest-value slice
 
@@ -794,3 +794,9 @@ After that, continue the wider Safe Bulk Operations milestone with explicit sele
 - No source code was changed in this session.
 - Keep the project goal ACTIVE and the Safe Bulk Operations criterion unchecked.
 - Preserve `main`; do not trigger Actions while usage is exhausted; do not use FileSystem MCP.
+
+
+Documentation checkpoint correction:
+- `docs/ACTIVE_GOAL.md` now distinguishes the tested source-code checkpoint `b1547c4` from later documentation-only branch tips.
+- Active-goal documentation correction commit: `2761ac5084b7bdc8884115d2465f93d63164cc097f74dab34f254ae9e823587b`.
+- This handoff update is also documentation-only; no source code or test files changed.
