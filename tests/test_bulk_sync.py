@@ -70,7 +70,6 @@ class FakeSyncCoordinator:
             candidate.worktree_path: candidate.branch for candidate in items
         }
         self.resolution_errors: dict[Path, Exception] = {}
-        self.lock_failures: set[str] = set()
         self.lock_calls: list[tuple[str, str]] = []
 
     def execute(
@@ -131,7 +130,7 @@ class FakeSyncCoordinator:
 
     def _lock(self, record, branch):
         self.lock_calls.append((record.id, branch))
-        if self.busy or record.id in self.lock_failures:
+        if self.busy:
             from git_branch_manager.sync import SyncBusyError
             raise SyncBusyError("busy")
         return nullcontext()
@@ -477,6 +476,34 @@ class BulkSyncCoordinatorTests(unittest.TestCase):
         self.assertEqual(report.items[0].outcome, RecoveryOutcome.MARKED_INTERRUPTED)
         self.assertIn("Journal readback confirms", report.items[0].message)
         self.assertEqual(report.recovered_items[0].status, OperationItemStatus.INTERRUPTED)
+        self.assertEqual(
+            self.journal.get_batch(batch.id).items[0].status,
+            OperationItemStatus.INTERRUPTED,
+        )
+        self.assertEqual(self.executor.calls, [])
+        self.assertEqual(self.executor.refresh_calls, [])
+
+    def test_recovery_report_does_not_assume_state_when_journal_readback_fails(self) -> None:
+        entry = OperationJournalEntry(
+            repository_id=self.first.repository_id,
+            repository_name=self.first.repository_name,
+            worktree_path=str(self.first.worktree_path),
+            branch=self.first.branch,
+            upstream=self.first.upstream,
+            action="push",
+            snapshot={},
+        )
+        batch = self.journal.create_batch("bulk-sync", (entry,))
+        self.journal.mark_running(batch.items[0].id)
+        self.journal.get_item = Mock(side_effect=RuntimeError("journal readback unavailable"))
+
+        report = self.bulk.recover_interrupted_report()
+
+        self.assertEqual(report.items[0].outcome, RecoveryOutcome.INSPECTION_FAILED)
+        self.assertIn("persisted journal status could not be confirmed", report.items[0].message)
+        self.assertIn("journal readback unavailable", report.items[0].message)
+        # The transition may have committed before readback failed. Inspect the
+        # independent batch reader to prove the report did not assume rollback.
         self.assertEqual(
             self.journal.get_batch(batch.id).items[0].status,
             OperationItemStatus.INTERRUPTED,
