@@ -170,6 +170,8 @@ class BulkSyncCoordinatorTests(unittest.TestCase):
             [entry.status for entry in batch.items],
             [OperationItemStatus.SUCCEEDED, OperationItemStatus.SUCCEEDED],
         )
+        self.assertEqual(batch.items[0].snapshot["head"], self.first.head)
+        self.assertEqual(batch.items[0].snapshot["upstream_head"], self.first.upstream_head)
 
     def test_one_failed_branch_does_not_stop_later_branches(self) -> None:
         self.executor.failures.add(self.second.worktree_path)
