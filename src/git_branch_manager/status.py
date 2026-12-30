@@ -67,6 +67,12 @@ class SyncPlanItem:
     reason: str
     head: str | None = None
     upstream_head: str | None = None
+    fast_forward_safe: bool | None = None
+    bare: bool = False
+    detached: bool = False
+    locked_reason: str | None = None
+    prunable_reason: str | None = None
+    inspection_error: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -260,6 +266,7 @@ class SyncPlanner:
                     behind=None,
                     action=SyncAction.REVIEW,
                     reason=f"Repository could not be inspected: {report.error}",
+                    inspection_error=report.error,
                 ))
                 continue
 
@@ -321,6 +328,12 @@ class SyncPlanner:
             reason=reason,
             head=status.head,
             upstream_head=status.upstream_head,
+            fast_forward_safe=status.fast_forward_safe,
+            bare=worktree.bare,
+            detached=worktree.detached,
+            locked_reason=worktree.locked_reason,
+            prunable_reason=worktree.prunable_reason,
+            inspection_error=status.error,
         )
 
 

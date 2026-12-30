@@ -24,27 +24,55 @@ class BulkSyncError(ValueError):
     """Raised when a bulk selection is not part of the supplied preview."""
 
 
+class BulkItemDisposition(str, Enum):
+    NOT_SELECTED = "not-selected"
+    SKIPPED = "skipped"
+    NEEDS_REVIEW = "needs-review"
+    NOT_STARTED = "not-started"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+
+
+@dataclass(frozen=True, slots=True)
+class BulkItemResult:
+    plan_item: SyncPlanItem
+    disposition: BulkItemDisposition
+    attempted: bool
+    message: str
+    operation_result: SyncOperationResult | None = None
+    journal_item: JournalItem | None = None
+
+
 @dataclass(frozen=True, slots=True)
 class BulkSyncResult:
-    """Results from one selected bulk operation."""
+    """Complete preview report plus operation outcomes."""
 
     selected_items: tuple[SyncPlanItem, ...]
     results: tuple[SyncOperationResult, ...]
     not_started: tuple[SyncPlanItem, ...]
     cancelled: bool
     operation_id: str | None = None
+    item_results: tuple[BulkItemResult, ...] = ()
 
     @property
     def attempted(self) -> int:
-        return len(self.results)
+        return sum(x.attempted for x in self.item_results) if self.item_results else len(self.results)
 
     @property
     def succeeded(self) -> int:
-        return sum(result.success for result in self.results)
+        return sum(x.disposition is BulkItemDisposition.SUCCEEDED for x in self.item_results) if self.item_results else sum(x.success for x in self.results)
 
     @property
     def failed(self) -> int:
-        return self.attempted - self.succeeded
+        return sum(x.disposition is BulkItemDisposition.FAILED or (x.operation_result is not None and not x.operation_result.success) for x in self.item_results) if self.item_results else self.attempted-self.succeeded
+
+    @property
+    def skipped(self) -> int:
+        return sum(x.disposition is BulkItemDisposition.SKIPPED for x in self.item_results)
+
+    @property
+    def needs_review(self) -> int:
+        return sum(x.disposition is BulkItemDisposition.NEEDS_REVIEW for x in self.item_results)
 
 
 class RecoveryOutcome(str, Enum):
@@ -137,7 +165,9 @@ class BulkSyncCoordinator:
         cancel_requested: Callable[[], bool] | None = None,
     ) -> BulkSyncResult:
         ordered = self._select(preview, selected_items, sync_actions=True)
-        return self._run("bulk-sync", ordered, cancel_requested=cancel_requested)
+        selected = set(ordered)
+        preclassified = {item: (BulkItemDisposition.NOT_SELECTED, "Not selected for this operation.") for item in preview.items if item not in selected}
+        return self._run("bulk-sync", preview, ordered, preclassified, cancel_requested=cancel_requested, record_empty=False)
 
     def fetch_only(
         self,
@@ -148,7 +178,31 @@ class BulkSyncCoordinator:
     ) -> BulkSyncResult:
         """Refresh only remote-tracking refs; never push or change checked-out files."""
         ordered = self._select(preview, selected_items, sync_actions=False)
-        return self._run("bulk-fetch", ordered, cancel_requested=cancel_requested)
+        selected = set(ordered)
+        preclassified = {item: (BulkItemDisposition.NOT_SELECTED, "Not selected for this operation.") for item in preview.items if item not in selected}
+        return self._run("bulk-fetch", preview, ordered, preclassified, cancel_requested=cancel_requested, record_empty=False)
+
+    def execute_all_eligible(self, preview: SyncPlan, *, cancel_requested: Callable[[], bool] | None = None) -> BulkSyncResult:
+        self._validate_preview(preview)
+        selected=[]; classified={}
+        for item in preview.items:
+            if item.action in self._EXECUTABLE_ACTIONS:
+                reason=self._sync_eligibility_reason(item)
+                if reason is None: selected.append(item)
+                else: classified[item]=(BulkItemDisposition.NEEDS_REVIEW,reason)
+            elif item.action in {SyncAction.IN_SYNC,SyncAction.SKIP}:
+                classified[item]=(BulkItemDisposition.SKIPPED,"Already in sync; no Git operation is needed." if item.action is SyncAction.IN_SYNC else item.reason)
+            else: classified[item]=(BulkItemDisposition.NEEDS_REVIEW,item.reason)
+        return self._run("bulk-sync",preview,tuple(selected),classified,cancel_requested=cancel_requested,record_empty=True)
+
+    def fetch_all_eligible(self, preview: SyncPlan, *, cancel_requested: Callable[[], bool] | None = None) -> BulkSyncResult:
+        self._validate_preview(preview)
+        selected=[]; classified={}
+        for item in preview.items:
+            disposition,reason=self._fetch_disposition(item)
+            if disposition is None: selected.append(item)
+            else: classified[item]=(disposition,reason)
+        return self._run("bulk-fetch",preview,tuple(selected),classified,cancel_requested=cancel_requested,record_empty=True)
 
     def recover_interrupted(self) -> tuple[JournalItem, ...]:
         """Backward-compatible summary of items marked interrupted for review."""
@@ -265,16 +319,42 @@ class BulkSyncCoordinator:
         return RecoveryReport(tuple(results))
 
     @staticmethod
+    def _validate_preview(preview: SyncPlan) -> None:
+        if not isinstance(preview,SyncPlan): raise TypeError("preview must be a SyncPlan returned by preview()")
+        if len(preview.items)!=len(set(preview.items)): raise BulkSyncError("The preview contains duplicate entries; rebuild it before executing")
+
+    @staticmethod
+    def _sync_eligibility_reason(item: SyncPlanItem) -> str | None:
+        if item.bare: return "Bare worktrees are not synchronization targets."
+        if item.detached or not item.branch: return "Detached HEAD has no local branch to synchronize."
+        if item.locked_reason: return f"Worktree is locked: {item.locked_reason}"
+        if item.prunable_reason: return f"Worktree is marked prunable: {item.prunable_reason}"
+        if item.inspection_error: return f"Worktree inspection failed: {item.inspection_error}"
+        if item.dirty is not False: return item.reason or "Working-tree cleanliness could not be established."
+        if not item.repository_id or not item.upstream: return "Stable registration identity or upstream is unavailable."
+        if not item.head or not item.upstream_head: return "Exact local and upstream commit IDs are missing."
+        if item.action is SyncAction.PUSH and not (isinstance(item.ahead,int) and item.ahead>0 and item.behind==0): return "Preview does not establish a local-only push."
+        if item.action is SyncAction.FAST_FORWARD and not (item.ahead==0 and isinstance(item.behind,int) and item.behind>0 and item.fast_forward_safe is True): return "Preview does not establish a verified fast-forward."
+        return None
+
+    @staticmethod
+    def _fetch_disposition(item: SyncPlanItem) -> tuple[BulkItemDisposition | None,str]:
+        if item.bare: return BulkItemDisposition.SKIPPED,"Bare worktrees are not fetch targets."
+        if item.detached: return BulkItemDisposition.SKIPPED,"Detached HEAD has no branch-specific upstream."
+        if item.locked_reason: return BulkItemDisposition.SKIPPED,f"Worktree is locked: {item.locked_reason}"
+        if item.prunable_reason: return BulkItemDisposition.SKIPPED,f"Worktree is marked prunable: {item.prunable_reason}"
+        if item.inspection_error: return BulkItemDisposition.NEEDS_REVIEW,f"Worktree inspection failed: {item.inspection_error}"
+        if not item.branch or not item.repository_id or not item.upstream: return BulkItemDisposition.SKIPPED,"Branch, registration identity or configured upstream is unavailable."
+        return None,""
+
+    @staticmethod
     def _select(
         preview: SyncPlan,
         selected_items: Iterable[SyncPlanItem],
         *,
         sync_actions: bool,
     ) -> tuple[SyncPlanItem, ...]:
-        if not isinstance(preview, SyncPlan):
-            raise TypeError("preview must be a SyncPlan returned by preview()")
-        if len(preview.items) != len(set(preview.items)):
-            raise BulkSyncError("The preview contains duplicate entries; rebuild it before executing")
+        BulkSyncCoordinator._validate_preview(preview)
 
         requested = tuple(selected_items)
         selected_set: set[SyncPlanItem] = set()
@@ -295,122 +375,79 @@ class BulkSyncCoordinator:
             if not item.branch or not item.upstream:
                 raise BulkSyncError("Every selected item must include its branch and configured upstream")
             if sync_actions and (not item.head or not item.upstream_head):
-                raise BulkSyncError(
-                    "Every synchronization item must include the exact local and upstream commit IDs from its preview"
-                )
+                raise BulkSyncError("Every synchronization item must include exact local and upstream commit IDs")
+            if sync_actions and item.action is SyncAction.PUSH and not (isinstance(item.ahead,int) and item.ahead>0 and item.behind==0):
+                raise BulkSyncError("A push preview must show local-only commits.")
+            if sync_actions and item.action is SyncAction.FAST_FORWARD and not (item.ahead==0 and isinstance(item.behind,int) and item.behind>0 and item.fast_forward_safe is True):
+                raise BulkSyncError("A fast-forward preview must contain verified ancestry.")
             selected_set.add(item)
 
         return tuple(item for item in preview.items if item in selected_set)
 
-    def _run(
-        self,
-        operation: str,
-        selected: tuple[SyncPlanItem, ...],
-        *,
-        cancel_requested: Callable[[], bool] | None,
-    ) -> BulkSyncResult:
-        if cancel_requested is not None and not callable(cancel_requested):
-            raise TypeError("cancel_requested must be a callable returning a boolean")
-        if not selected:
-            return BulkSyncResult((), (), (), False, None)
-
-        entries = tuple(
-            OperationJournalEntry(
-                repository_id=item.repository_id,
-                repository_name=item.repository_name,
-                worktree_path=str(item.worktree_path),
-                branch=item.branch or "",
-                upstream=item.upstream or "",
-                action="refresh-upstream" if operation == "bulk-fetch" else item.action.value,
-                snapshot={
-                    "preview_action": item.action.value,
-                    "head": item.head,
-                    "upstream_head": item.upstream_head,
-                    "dirty": item.dirty,
-                    "ahead": item.ahead,
-                    "behind": item.behind,
-                    "reason": item.reason,
-                },
-            )
-            for item in selected
-        )
-        batch: OperationBatch = self.journal.create_batch(operation, entries)
-
-        results: list[SyncOperationResult] = []
-        not_started: tuple[SyncPlanItem, ...] = ()
-        cancelled = False
-
-        for index, (item, journal_item) in enumerate(zip(selected, batch.items)):
+    def _run(self, operation: str, preview: SyncPlan, selected: tuple[SyncPlanItem,...],
+             preclassified: dict[SyncPlanItem,tuple[BulkItemDisposition,str]], *,
+             cancel_requested: Callable[[],bool] | None, record_empty: bool) -> BulkSyncResult:
+        if cancel_requested is not None and not callable(cancel_requested): raise TypeError("cancel_requested must be callable")
+        selected_set=set(selected)
+        if any(x not in preview.items for x in selected_set): raise BulkSyncError("Executable item is outside supplied preview")
+        if any(x in selected_set or x not in preview.items for x in preclassified): raise BulkSyncError("Invalid preclassified item")
+        if not selected and not record_empty:
+            rows=tuple(BulkItemResult(x,BulkItemDisposition.NOT_SELECTED,False,"No items were selected.") for x in preview.items)
+            return BulkSyncResult((),(),(),False,None,rows)
+        if not preview.items: return BulkSyncResult((),(),(),False,None,())
+        for item in preview.items:
+            if item not in selected_set and item not in preclassified: preclassified[item]=(BulkItemDisposition.NOT_SELECTED,"Not selected for this operation.")
+        entries=tuple(OperationJournalEntry(
+            repository_id=x.repository_id,repository_name=x.repository_name,worktree_path=str(x.worktree_path),
+            branch=x.branch or "",upstream=x.upstream or "",
+            action="refresh-upstream" if operation=="bulk-fetch" else x.action.value,
+            snapshot={"preview_action":x.action.value,"head":x.head,"upstream_head":x.upstream_head,
+            "fast_forward_safe":x.fast_forward_safe,"dirty":x.dirty,"ahead":x.ahead,"behind":x.behind,
+            "reason":x.reason,"bare":x.bare,"detached":x.detached,"locked_reason":x.locked_reason,
+            "prunable_reason":x.prunable_reason,"inspection_error":x.inspection_error}) for x in preview.items)
+        batch=self.journal.create_batch(operation,entries)
+        journal_by_item=dict(zip(preview.items,batch.items))
+        terminal={BulkItemDisposition.NOT_SELECTED:OperationItemStatus.NOT_SELECTED,
+                  BulkItemDisposition.SKIPPED:OperationItemStatus.SKIPPED,
+                  BulkItemDisposition.NEEDS_REVIEW:OperationItemStatus.NEEDS_REVIEW}
+        for item,(disp,msg) in preclassified.items(): self.journal.finish_item(journal_by_item[item].id,terminal[disp],msg)
+        results={}; not_started=[]; cancelled=False
+        for index,item in enumerate(selected):
+            ji=journal_by_item[item]
             if cancel_requested is not None and cancel_requested():
-                cancelled = True
-                not_started = selected[index:]
-                for remaining in batch.items[index:]:
-                    self.journal.finish_item(
-                        remaining.id,
-                        OperationItemStatus.NOT_STARTED,
-                        "Not started because cancellation was requested between worktrees.",
-                    )
+                cancelled=True; not_started.extend(selected[index:])
+                for rest in selected[index:]: self.journal.finish_item(journal_by_item[rest].id,OperationItemStatus.NOT_STARTED,"Not started because cancellation was requested between worktrees.")
                 break
-
-            operation_kind = (
-                SyncOperation.REFRESH_UPSTREAM if operation == "bulk-fetch"
-                else SyncOperation.PUSH if item.action is SyncAction.PUSH
-                else SyncOperation.FAST_FORWARD
-            )
-            started = False
-
-            def mark_started(item_id: str = journal_item.id) -> None:
+            kind=SyncOperation.REFRESH_UPSTREAM if operation=="bulk-fetch" else (SyncOperation.PUSH if item.action is SyncAction.PUSH else SyncOperation.FAST_FORWARD)
+            started=False
+            def mark_started(item_id=ji.id):
                 nonlocal started
-                self.journal.mark_running(item_id)
-                started = True
-
+                self.journal.mark_running(item_id); started=True
             try:
-                if operation == "bulk-fetch":
-                    outcome = self.sync_coordinator.refresh_upstream(
-                        item.worktree_path,
-                        expected_repository_id=item.repository_id,
-                        expected_branch=item.branch,
-                        expected_upstream=item.upstream,
-                        on_started=mark_started,
-                    )
+                if operation=="bulk-fetch":
+                    outcome=self.sync_coordinator.refresh_upstream(item.worktree_path,expected_repository_id=item.repository_id,expected_branch=item.branch,expected_upstream=item.upstream,on_started=mark_started)
                 else:
-                    outcome = self.sync_coordinator.execute(
-                        item.worktree_path,
-                        item.action,
-                        expected_repository_id=item.repository_id,
-                        expected_branch=item.branch,
-                        expected_upstream=item.upstream,
-                        expected_head=item.head,
-                        expected_upstream_head=item.upstream_head,
-                        on_started=mark_started,
-                    )
+                    outcome=self.sync_coordinator.execute(item.worktree_path,item.action,expected_repository_id=item.repository_id,expected_branch=item.branch,expected_upstream=item.upstream,expected_head=item.head,expected_upstream_head=item.upstream_head,on_started=mark_started)
             except Exception as exc:
-                status = OperationItemStatus.NEEDS_REVIEW if started else OperationItemStatus.FAILED
-                message = (
-                    f"Unexpected {type(exc).__name__}; "
-                    + ("the operation had started; inspect Git state before retrying."
-                       if started else "Git work was not started.")
-                )
-                self.journal.finish_item(journal_item.id, status, message)
-                outcome = SyncOperationResult(
-                    operation=operation_kind, success=False,
-                    worktree_path=item.worktree_path, branch=item.branch,
-                    before=None, after=None, message=message,
-                )
+                if not started:
+                    try: persisted=self.journal.get_item(ji.id)
+                    except Exception: persisted=None
+                    started=persisted is not None and persisted.started_at is not None
+                state=OperationItemStatus.NEEDS_REVIEW if started else OperationItemStatus.FAILED
+                msg=f"Unexpected {type(exc).__name__}; "+("operation had started; inspect Git state before retrying." if started else "Git work was not started.")
+                self.journal.finish_item(ji.id,state,msg)
+                outcome=SyncOperationResult(operation=kind,success=False,worktree_path=item.worktree_path,branch=item.branch,before=None,after=None,message=msg)
             else:
-                status = (
-                    OperationItemStatus.SUCCEEDED if outcome.success
-                    else OperationItemStatus.NEEDS_REVIEW if started
-                    else OperationItemStatus.FAILED
-                )
-                self.journal.finish_item(journal_item.id, status, outcome.message)
-
-            results.append(outcome)
-
-        return BulkSyncResult(
-            selected_items=selected,
-            results=tuple(results),
-            not_started=not_started,
-            cancelled=cancelled,
-            operation_id=batch.id,
-        )
+                state=OperationItemStatus.SUCCEEDED if outcome.success else (OperationItemStatus.NEEDS_REVIEW if started else OperationItemStatus.FAILED)
+                self.journal.finish_item(ji.id,state,outcome.message)
+            results[item]=outcome
+        final=self.journal.get_batch(batch.id)
+        if final is None: raise RuntimeError("Completed bulk batch could not be read back")
+        mapping={OperationItemStatus.NOT_SELECTED:BulkItemDisposition.NOT_SELECTED,OperationItemStatus.SKIPPED:BulkItemDisposition.SKIPPED,
+        OperationItemStatus.NEEDS_REVIEW:BulkItemDisposition.NEEDS_REVIEW,OperationItemStatus.INTERRUPTED:BulkItemDisposition.NEEDS_REVIEW,
+        OperationItemStatus.NOT_STARTED:BulkItemDisposition.NOT_STARTED,OperationItemStatus.SUCCEEDED:BulkItemDisposition.SUCCEEDED,
+        OperationItemStatus.FAILED:BulkItemDisposition.FAILED,OperationItemStatus.PENDING:BulkItemDisposition.NEEDS_REVIEW,
+        OperationItemStatus.RUNNING:BulkItemDisposition.NEEDS_REVIEW}
+        rows=tuple(BulkItemResult(x,mapping[ji.status],ji.started_at is not None,ji.message or x.reason,results.get(x),ji)
+                   for x,ji in zip(preview.items,final.items))
+        return BulkSyncResult(selected,tuple(results[x] for x in selected if x in results),tuple(not_started),cancelled,batch.id,rows)

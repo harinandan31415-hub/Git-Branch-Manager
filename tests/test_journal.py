@@ -63,6 +63,19 @@ class OperationJournalTests(unittest.TestCase):
         self.assertEqual(self.journal.list_running_items(), ())
         self.assertEqual(self.journal.get_batch(batch.id).status, OperationBatchStatus.NEEDS_REVIEW)
 
+    def test_skipped_and_unselected_items_complete(self) -> None:
+        batch=self.journal.create_batch("bulk-sync",(entry("a"),entry("b")))
+        self.journal.finish_item(batch.items[0].id,OperationItemStatus.SKIPPED,"already current")
+        self.journal.finish_item(batch.items[1].id,OperationItemStatus.NOT_SELECTED,"not selected")
+        self.assertEqual(self.journal.get_batch(batch.id).status,OperationBatchStatus.COMPLETED)
+
+    def test_cancelled_batch_with_skips_and_unselected_items(self) -> None:
+        batch=self.journal.create_batch("bulk-fetch",(entry("a"),entry("b"),entry("c")))
+        self.journal.finish_item(batch.items[0].id,OperationItemStatus.SKIPPED,"no upstream")
+        self.journal.finish_item(batch.items[1].id,OperationItemStatus.NOT_STARTED,"cancelled")
+        self.journal.finish_item(batch.items[2].id,OperationItemStatus.NOT_SELECTED,"not selected")
+        self.assertEqual(self.journal.get_batch(batch.id).status,OperationBatchStatus.CANCELLED)
+
     def test_batch_completes_only_after_every_item_is_terminal(self) -> None:
         batch = self.journal.create_batch("bulk-fetch", (entry("alpha"), entry("beta")))
         self.journal.mark_running(batch.items[0].id)

@@ -8,7 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from git_branch_manager.bulk import BulkSyncCoordinator, BulkSyncError, RecoveryOutcome
+from git_branch_manager.bulk import BulkItemDisposition, BulkSyncCoordinator, BulkSyncError, RecoveryOutcome
 from git_branch_manager.journal import (
     OperationBatchStatus, OperationItemStatus, OperationJournal, OperationJournalEntry,
 )
@@ -30,6 +30,7 @@ def item(name: str, action: SyncAction = SyncAction.PUSH) -> SyncPlanItem:
         reason="eligible test item",
         head="a" * 40,
         upstream_head="b" * 40,
+        fast_forward_safe=action is SyncAction.FAST_FORWARD,
     )
 
 
@@ -191,6 +192,41 @@ class BulkSyncCoordinatorTests(unittest.TestCase):
         )
         self.assertEqual(batch.items[0].snapshot["head"], self.first.head)
         self.assertEqual(batch.items[0].snapshot["upstream_head"], self.first.upstream_head)
+
+    def test_selected_operation_reports_every_preview_item(self) -> None:
+        outcome=self.bulk.execute(self.plan,(self.first,))
+        self.assertEqual([x.plan_item for x in outcome.item_results],list(self.plan.items))
+        self.assertEqual([x.disposition for x in outcome.item_results],
+                         [BulkItemDisposition.SUCCEEDED,BulkItemDisposition.NOT_SELECTED,BulkItemDisposition.NOT_SELECTED])
+        self.assertEqual(outcome.attempted,1)
+        batch=self.journal.get_batch(outcome.operation_id)
+        self.assertEqual(len(batch.items),len(self.plan.items))
+
+    def test_all_eligible_sync_runs_only_safe_push_and_fast_forward(self) -> None:
+        current=replace(item("current",SyncAction.IN_SYNC),ahead=0,behind=0)
+        dirty=replace(item("dirty",SyncAction.PAUSE),dirty=True)
+        review=replace(item("review",SyncAction.REVIEW),upstream=None)
+        plan=SyncPlan((self.first,self.second,current,dirty,review))
+        outcome=self.bulk.execute_all_eligible(plan)
+        self.assertEqual([x[0] for x in self.executor.calls],[self.first.worktree_path,self.second.worktree_path])
+        self.assertEqual(outcome.attempted,2)
+        self.assertEqual(outcome.succeeded,2)
+        self.assertEqual(outcome.skipped,1)
+        self.assertEqual(outcome.needs_review,2)
+        self.assertEqual(len(outcome.item_results),len(plan.items))
+
+    def test_all_eligible_fetch_includes_dirty_and_skips_unsafe(self) -> None:
+        dirty=replace(self.first,action=SyncAction.PAUSE,dirty=True)
+        locked=replace(item("locked"),locked_reason="operator lock")
+        detached=replace(item("detached"),detached=True)
+        no_upstream=replace(item("none"),upstream=None)
+        plan=SyncPlan((dirty,self.second,locked,detached,no_upstream))
+        outcome=self.bulk.fetch_all_eligible(plan)
+        self.assertEqual([x[0] for x in self.executor.refresh_calls],[dirty.worktree_path,self.second.worktree_path])
+        self.assertEqual(outcome.attempted,2)
+        self.assertEqual(outcome.succeeded,2)
+        self.assertEqual(outcome.skipped,3)
+        self.assertEqual(len(outcome.item_results),len(plan.items))
 
     def test_one_failed_branch_does_not_stop_later_branches(self) -> None:
         self.executor.failures.add(self.second.worktree_path)

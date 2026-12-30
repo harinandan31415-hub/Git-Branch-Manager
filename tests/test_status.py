@@ -4,7 +4,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from git_branch_manager import GitRunner, RepositoryRegistry, RepositoryStatusService, SyncAction, SyncPlanner
+from git_branch_manager import (
+    GitRunner, RepositoryRegistry, RepositoryStatus, RepositoryStatusService,
+    SyncAction, SyncPlanner, WorktreeInfo, WorktreeStatus,
+)
 from tests.helpers import git, make_repository
 
 
@@ -149,6 +152,20 @@ class RepositoryStatusTests(unittest.TestCase):
         self.assertIsNotNone(reports[0].error)
         plan = self.planner.build(reports)
         self.assertEqual(plan.items[0].action, SyncAction.REVIEW)
+
+    def test_preview_preserves_typed_worktree_safety_facts(self) -> None:
+        worktree = WorktreeInfo(path=self.repository, head="a"*40, branch="main",
+                                locked_reason="operator lock", prunable_reason="stale")
+        status = WorktreeStatus(worktree=worktree, dirty=False, upstream="origin/main",
+                                ahead=0, behind=0, fast_forward_safe=True,
+                                error="inspection incomplete", head="a"*40, upstream_head="b"*40)
+        plan = self.planner.build((RepositoryStatus(self.record,(status,)),))
+        item=plan.items[0]
+        self.assertTrue(item.fast_forward_safe)
+        self.assertEqual(item.locked_reason,"operator lock")
+        self.assertEqual(item.prunable_reason,"stale")
+        self.assertEqual(item.inspection_error,"inspection incomplete")
+
 
     def test_scan_uses_cached_tracking_ref_when_remote_is_unreachable(self) -> None:
         # Make the remote unavailable after the tracking ref was established.

@@ -32,6 +32,8 @@ class OperationItemStatus(str, Enum):
     FAILED = "failed"
     NEEDS_REVIEW = "needs-review"
     NOT_STARTED = "not-started"
+    SKIPPED = "skipped"
+    NOT_SELECTED = "not-selected"
     INTERRUPTED = "interrupted"
 
 
@@ -240,6 +242,8 @@ class OperationJournal:
             OperationItemStatus.FAILED,
             OperationItemStatus.NEEDS_REVIEW,
             OperationItemStatus.NOT_STARTED,
+            OperationItemStatus.SKIPPED,
+            OperationItemStatus.NOT_SELECTED,
             OperationItemStatus.INTERRUPTED,
         }
         if not isinstance(status, OperationItemStatus) or status not in terminal:
@@ -330,16 +334,25 @@ class OperationJournal:
             OperationItemStatus.NEEDS_REVIEW, OperationItemStatus.INTERRUPTED,
         }):
             batch_status = OperationBatchStatus.NEEDS_REVIEW
-        elif all(status is OperationItemStatus.SUCCEEDED for status in statuses):
-            batch_status = OperationBatchStatus.COMPLETED
-        elif all(status is OperationItemStatus.NOT_STARTED for status in statuses):
-            batch_status = OperationBatchStatus.CANCELLED
-        elif any(status in statuses for status in {
-            OperationItemStatus.SUCCEEDED, OperationItemStatus.NOT_STARTED,
-        }):
-            batch_status = OperationBatchStatus.PARTIAL
         else:
-            batch_status = OperationBatchStatus.FAILED
+            participants = [
+                status for status in statuses
+                if status is not OperationItemStatus.NOT_SELECTED
+            ]
+            if not participants or all(status in {
+                OperationItemStatus.SUCCEEDED, OperationItemStatus.SKIPPED,
+            } for status in participants):
+                batch_status = OperationBatchStatus.COMPLETED
+            elif all(status in {
+                OperationItemStatus.NOT_STARTED, OperationItemStatus.SKIPPED,
+            } for status in participants):
+                batch_status = OperationBatchStatus.CANCELLED
+            elif OperationItemStatus.NOT_STARTED in participants or OperationItemStatus.SUCCEEDED in participants:
+                batch_status = OperationBatchStatus.PARTIAL
+            elif OperationItemStatus.FAILED in participants:
+                batch_status = OperationBatchStatus.FAILED
+            else:
+                batch_status = OperationBatchStatus.FAILED
         finished_at = None if batch_status in {
             OperationBatchStatus.PENDING, OperationBatchStatus.RUNNING,
         } else _now()
