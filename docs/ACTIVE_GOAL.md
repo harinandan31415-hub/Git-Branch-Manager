@@ -111,3 +111,12 @@ Complete the broader bulk-operation orchestration, reusing the existing SyncPlan
 6. Validate focused tests, the full suite and compilation locally, then obtain Windows validation before marking this slice complete.
 
 Keep the overall goal ACTIVE and the Safe Bulk Operations criterion unchecked until its full selected/all-eligible scope is implemented and validated. Preserve `main`; do not trigger hosted GitHub Actions while usage remains exhausted; do not use FileSystem MCP.
+
+## Resume verification — 2026-12-30
+
+- Live repository verification: `harinandan31415-hub/Git-Branch-Manager`; implementation branch `development`; live tip `f3659a571a58f1ac384eb858c2c166bdaa5e8d27ccb216db931d8815a4bb8bd1`.
+- The latest application source/test checkpoint remains `b8190b11c367bd9976f5011e6814b2bb0175d23854ac103e92b28d7b0f1f7b1d`. GitHub compare confirms the two commits after it changed only `docs/ACTIVE_GOAL.md` and `docs/SESSION_HANDOFF.md`; no source or test file changed after the user-reported Windows validation at checkout `6219a390b5aa8fffd69a450a9883fd48f193e3d1a3a7c676d62713f45953d265`.
+- Current read-only archive branch `main` tip: `2cf4e10138373663d25265630bc46b0c77f86765f4876e35e2e916f04441a9cf`. Its archive folder was re-enumerated; files `Git Branch Manager 0.md` through `Git Branch Manager 11.md` are present. No project changes were made to `main`.
+- Pull requests: none found. For `development` tip `f3659a5`, combined statuses returned zero checks and push-event Actions runs returned zero runs. Hosted CI is unverified, not passing.
+- Existing Windows validation remains the recorded evidence: focused bulk tests 24 passed; full suite 141 passed, 1 environment-limited skip, 9 subtests passed; compileall succeeded. The skip is `tests/test_registry.py:114` due Windows `WinError 1314` directory-symlink privilege.
+- This resume was a read-only source review plus project-context maintenance. No application source or test files were changed. Safe Bulk Operations remains ACTIVE and incomplete.
