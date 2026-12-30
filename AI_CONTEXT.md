@@ -44,7 +44,7 @@ Keep these responsibilities independent and testable:
 - **Remote event service:** Authenticated GitHub webhook intake/relay, persistent queue, deduplication, retry and outbound delivery to the local app.
 - **Safety/conflict coordinator:** Locks, preconditions, operation journal, recovery and human-readable reasons for pausing.
 - **Persistence:** SQLite or another justified local store for configuration, event IDs, queues and activity history; never use the repository as a credential store.
-- **Desktop UI/notifications:** Clear status, previews, pending actions, per-repository/branch controls and accessible error explanations.
+- **Desktop UI/notifications:** Clear status, previews, pending operations, per-repository/branch controls and accessible error explanations.
 - **PowerShell integration:** Setup, Windows startup, shortcuts, upgrade/uninstall and launch only.
 
 Do not select libraries or infrastructure solely because they appear in an earlier proposal. Verify maintenance, platform support, security, licensing and testability before adoption. Keep remote relay hosting optional during local-engine development, but do not declare no-polling remote synchronization complete until its delivery path is implemented and tested.
@@ -52,12 +52,29 @@ Do not select libraries or infrastructure solely because they appear in an earli
 ## Development workflow and branch policy
 
 - The active development branch is `development`.
-- Preserve `main`; do not commit project implementation or context updates directly to `main`.
+- Preserve `main`: it is the project's conversation-archive branch and must not receive implementation or project-context commits.
+- Make all project implementation and context updates on `development`, unless the user explicitly changes the branch policy.
 - Use small, coherent commits. Label documentation-only commits distinctly from code commits.
 - Keep `docs/ACTIVE_GOAL.md` and `docs/SESSION_HANDOFF.md` current after substantial work.
 - Inspect relevant files before editing. Do not overwrite existing user work or perform destructive Git operations.
 - Use GitHub Desktop as the normal GUI workflow. The user should not have to type Git commands.
 - Never report tests, CI, Windows compatibility, packaging or GitHub Desktop integration as verified unless the corresponding evidence exists.
+
+## Project conversation archive — mandatory on every resume
+
+- At the beginning of **every** new or resumed Git Branch Manager session, inspect the current tree of `main/Our Chats on this project/` and read **every** existing per-session transcript named `Git Branch Manager N.md`, in chronological order. Re-enumerate the folder every time so newly uploaded conversations are not missed. Do not rely only on the latest transcript, a remembered summary, or the previous handoff.
+- Read the transcript files themselves. In the current archive, `00_ALL_PROMPTS_MASTER_INDEX.md` is labelled as an unrelated story-world index and is not a reliable Git Branch Manager requirements summary; do not use that file's unrelated metadata as project direction.
+- Distinguish user-authored requests/decisions from assistant-generated suggestions in the transcripts. A suggestion is not a user requirement unless the user explicitly accepted it or it was subsequently recorded in the project's current documentation/code.
+- Use the archive to recover intent, rationale, preferences and decisions. Then verify live repository state and reconcile historical notes against current `AI_CONTEXT.md`, `docs/ACTIVE_GOAL.md`, `docs/SESSION_HANDOFF.md`, source code and current user instructions.
+- Treat the archive on `main` as read-only reference material. Never merge it into `development` merely to read it, and never edit the archive branch as part of project development.
+
+## Tool and validation availability
+
+- **GitHub Actions usage is exhausted.** Do not trigger, rerun or deliberately queue hosted workflows until the user explicitly says the allowance is available again. Keep the workflow configuration intact. Use `[skip ci]` on commits while the restriction remains in force, and report hosted CI as unavailable/unverified.
+- **FileSystem MCP is a custom MCP that is still in development and is not ready to use. Do not call it or rely on it** for repository access, local editing, checkout inspection or test execution unless the user later explicitly confirms that it is ready.
+- Use the connected GitHub capabilities for live repository inspection and permitted changes. For local tests/builds, use a separate, supported execution route with an exact checkout or a byte-verified source snapshot. A manually reconstructed or partial workspace is supplementary evidence only.
+- If no reliable local execution route is available, do not claim tests, compilation, packaging or Windows checks passed; leave the affected criteria open and defer code changes that cannot be meaningfully validated. Documentation-only updates and read-only code review may continue.
+- Do not confuse an empty Actions/status result with a passing CI run.
 
 ## Working style
 
