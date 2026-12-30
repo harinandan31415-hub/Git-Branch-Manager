@@ -138,4 +138,20 @@ __all__ = [
     "OperationJournal",
     "OperationJournalEntry",
     "OperationJournalError",
+    "DiagnosticCode",
+    "DiagnosticSeverity",
+    "RepositoryDiagnostic",
+    "RepositoryDiagnosticReport",
+    "RepositoryDiagnosticsService",
+    "RepositoryHealth",
 ]
+
+
+from .diagnostics import (
+    DiagnosticCode,
+    DiagnosticSeverity,
+    RepositoryDiagnostic,
+    RepositoryDiagnosticReport,
+    RepositoryDiagnosticsService,
+    RepositoryHealth,
+)

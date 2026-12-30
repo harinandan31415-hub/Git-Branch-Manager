@@ -243,35 +243,36 @@ class RepositoryDiagnosticsService:
                     **common,
                 ))
 
-            availability = item.upstream_availability
-            if availability is UpstreamAvailability.NOT_CONFIGURED:
-                records.append(self._record(
-                    repository, DiagnosticCode.UPSTREAM_NOT_CONFIGURED, DiagnosticSeverity.WARNING,
-                    "This local branch has no configured upstream.",
-                    "Review the intended remote and upstream branch before configuring tracking.",
-                    **common,
-                ))
-            elif availability is UpstreamAvailability.REMOTE_MISSING:
-                records.append(self._record(
-                    repository, DiagnosticCode.UPSTREAM_REMOTE_MISSING, DiagnosticSeverity.WARNING,
-                    f"The branch is configured to use remote {item.configured_remote!r}, but that remote is not configured.",
-                    "Review the repository's remote configuration; no remote was added automatically.",
-                    **common,
-                ))
-            elif availability is UpstreamAvailability.TRACKING_REF_MISSING:
-                records.append(self._record(
-                    repository, DiagnosticCode.UPSTREAM_TRACKING_REF_MISSING, DiagnosticSeverity.WARNING,
-                    f"The configured upstream tracking ref {item.configured_upstream_ref!r} is absent from the local cache.",
-                    "Review the remote and perform an explicit fetch when you are ready; diagnostics did not fetch.",
-                    **common,
-                ))
-            elif availability is UpstreamAvailability.TRACKING_REF_UNMAPPED:
-                records.append(self._record(
-                    repository, DiagnosticCode.UPSTREAM_TRACKING_REF_UNMAPPED, DiagnosticSeverity.WARNING,
-                    "The configured upstream could not be mapped through the remote's fetch refspec.",
-                    "Review branch tracking and remote fetch refspec configuration.",
-                    **common,
-                ))
+            if item.error is None:
+                availability = item.upstream_availability
+                if availability is UpstreamAvailability.NOT_CONFIGURED:
+                    records.append(self._record(
+                        repository, DiagnosticCode.UPSTREAM_NOT_CONFIGURED, DiagnosticSeverity.WARNING,
+                        "This local branch has no configured upstream.",
+                        "Review the intended remote and upstream branch before configuring tracking.",
+                        **common,
+                    ))
+                elif availability is UpstreamAvailability.REMOTE_MISSING:
+                    records.append(self._record(
+                        repository, DiagnosticCode.UPSTREAM_REMOTE_MISSING, DiagnosticSeverity.WARNING,
+                        f"The branch is configured to use remote {item.configured_remote!r}, but that remote is not configured.",
+                        "Review the repository's remote configuration; no remote was added automatically.",
+                        **common,
+                    ))
+                elif availability is UpstreamAvailability.TRACKING_REF_MISSING:
+                    records.append(self._record(
+                        repository, DiagnosticCode.UPSTREAM_TRACKING_REF_MISSING, DiagnosticSeverity.WARNING,
+                        f"The configured upstream tracking ref {item.configured_upstream_ref!r} is absent from the local cache.",
+                        "Review the remote and perform an explicit fetch when you are ready; diagnostics did not fetch.",
+                        **common,
+                    ))
+                elif availability is UpstreamAvailability.TRACKING_REF_UNMAPPED:
+                    records.append(self._record(
+                        repository, DiagnosticCode.UPSTREAM_TRACKING_REF_UNMAPPED, DiagnosticSeverity.WARNING,
+                        "The configured upstream could not be mapped through the remote's fetch refspec.",
+                        "Review branch tracking and remote fetch refspec configuration.",
+                        **common,
+                    ))
 
             if item.error is None and item.ahead is not None and item.behind is not None:
                 if item.ahead > 0 and item.behind > 0:
