@@ -46,6 +46,18 @@ from .journal import (
 )
 
 
+
+from .lifecycle_review import (
+    AttachableBranchCandidate,
+    WorktreeLifecycleReview,
+    WorktreeLifecycleReviewer,
+    WorktreeLifecycleReviewError,
+    WorktreeReviewFinding,
+    WorktreeReviewKind,
+    WorktreeReviewRecord,
+    review_branch_inventory,
+)
+
 from .remote_worktrees import (
     RemoteWorktreeCoordinator,
     RemoteWorktreeCreationError,
@@ -68,6 +80,14 @@ __all__ = [
     "WorktreeInfo",
     "WorktreeManager",
     "WorktreeSafetyError",
+    "AttachableBranchCandidate",
+    "WorktreeLifecycleReview",
+    "WorktreeLifecycleReviewer",
+    "WorktreeLifecycleReviewError",
+    "WorktreeReviewFinding",
+    "WorktreeReviewKind",
+    "WorktreeReviewRecord",
+    "review_branch_inventory",
     "AdvertisedRemoteBranch",
     "RemoteBranchChange",
     "RemoteBranchClassification",
