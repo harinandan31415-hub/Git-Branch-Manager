@@ -1023,3 +1023,37 @@ Restore an approved exact, runnable checkout or source-validation route. Then im
 
 Restore a reliable exact-source test route: either an approved working local checkout, or explicit confirmation that hosted Actions usage is available followed by a fresh run against the current `development` commit (not the obsolete SHA from run #10). Then implement the documented typed preview facts, per-preview result/disposition model, full-preview SQLite journal, and selected/all-eligible fetch/sync methods as one tested slice. Run focused bulk/journal/status tests, the full suite and compile checks; obtain fresh Windows evidence before closing the bulk milestone.
 
+
+
+## Resume checkpoint — selected/all-eligible bulk orchestration validated — 2026-12-30
+
+### Verified repository state
+- Repository: harinandan31415-hub/Git-Branch-Manager.
+- Work branch: development; verified HEAD: 58b50ba4805c034e832bf5a47fed10ca10a043e1b2e7e0d619faef5a19ce91e1.
+- main remains read-only and contains the conversation archive; verified HEAD: b966e1ee58947f6ed7b882506c72b153b0e45ba4b3da2bf0d66c3d562e573743.
+- Temporary validation PR #1 was closed unmerged after successful validation. No product PR is open. The temporary branch ci/bulk-orchestration-validation remains because the available GitHub integration exposes no branch-delete action.
+- FileSystem MCP remains prohibited and unused.
+
+### Implementation committed on development
+- 4eb7d3702d89718cea9365a55e554dbd09bfb6be36f7bd0eef9df16d0d382c7f — selected/all-eligible bulk orchestration, typed preview safety facts, full-preview journal and per-item report model.
+- a735d95f5c882eda69581e82e0aacabe488caa3fce8f8de6b48a8672083e785c — configure Git global init.defaultObjectFormat=sha256 before checkout in the Tests workflow. This repository uses 64-character SHA-256 object IDs; without this step actions/checkout initializes SHA-1 and cannot fetch the target commit.
+- 57605ae61bc34965b91ea4a2f2e00467a6311b9d322f4844933bfce444298c0c — update the selected-batch journal assertion to include the unselected preview item.
+- 58b50ba4805c034e832bf5a47fed10ca10a043e1b2e7e0d619faef5a19ce91e1 — Git-backed integration tests for multi-repository push plus fast-forward and dirty-worktree fetch plus missing-upstream skip.
+
+### Behaviour now implemented
+- execute_all_eligible() executes only clean, approved PUSH and verified FAST_FORWARD preview items; unsafe, dirty, divergent and review-only entries are not executed.
+- fetch_all_eligible() fetches eligible registered branches, including dirty worktrees, without changing checked-out files; bare, detached, locked, prunable and missing-upstream entries are skipped or sent for review.
+- Selected execute() and fetch_only() remain available.
+- Typed preview facts include fast-forward ancestry, bare/detached state, locked/prunable reasons and inspection errors.
+- Every preview item has one deterministic disposition and reason. The SQLite batch persists the full preview, including skipped and not-selected items. Attempted is derived from the durable started_at marker; cancellation is between worktrees; recovery does not replay Git operations.
+
+### Hosted validation — passed
+- Workflow: Tests, workflow ID 473216959.
+- Successful run: #18, run ID 52756271730, event pull_request, exact head 3429281dcf4c70b01c77181afa8e6fc34161d1e75b3a64728e8dbf3ef348f552.
+- All six matrix jobs succeeded: Ubuntu and Windows on Python 3.11, 3.12 and 3.13. Each job ran 150 tests and ended OK.
+- The tested source, test and workflow blob SHAs were checked against development; all nine compared files matched exactly. The only PR-only difference was the temporary docs/CI_VALIDATION_TRIGGER.md marker, which was not merged.
+- Earlier run #16 also passed all six jobs at 148 tests before the two Git-backed integration tests were added. An earlier run failed only because the test still expected selected-only journal entries; that assertion was corrected before run #18.
+- The workflow runs package installation and python -m unittest discover -v; no separate compileall step was run in this matrix.
+
+### Next action
+Move to Useful status and diagnostics. Review status.py, lifecycle_review.py, remote-branch inspection and worktree inventory together. Design a shared typed diagnostic/report projection for healthy and unhealthy repository/worktree states, preserving read-only status and cached-ref semantics. Add mixed Git-backed tests and validate before marking that milestone complete.
