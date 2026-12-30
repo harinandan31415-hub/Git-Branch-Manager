@@ -73,7 +73,7 @@ Do not select libraries or infrastructure solely because they appear in an earli
 
 ## Tool and validation availability
 
-- **GitHub Actions usage is exhausted.** Do not trigger, rerun or deliberately queue hosted workflows until the user explicitly says usage is available again. Keep workflow configuration intact, use `[skip ci]` on commits while restricted, and report hosted CI as unavailable/unverified.
+- **Hosted GitHub Actions validation:** The user explicitly authorized hosted workflow use for bulk-operation validation on 2026-12-30. The enabled Tests workflow must set `init.defaultObjectFormat` to `sha256` before `actions/checkout`, because this repository uses 64-character SHA-256 Git object IDs. Tie all results to exact workflow-run head SHAs. Treat this as authorization for the current validation cycle, not indefinite permission for unrelated future runs.
 - **FileSystem MCP is a custom MCP still in development and is not ready to use. Do not call it or rely on it** for repository access, local editing, checkout inspection or test execution unless the user later explicitly confirms it is ready.
 - Use connected GitHub capabilities for live repository inspection and permitted updates. Use a separate supported execution route for local tests/builds, tied to an exact checkout or byte-verified source snapshot.
 - If no reliable local execution route is available, do not claim tests, compilation, packaging or Windows checks passed. Keep related criteria open and defer code changes that cannot be meaningfully validated; documentation-only updates and read-only code review may continue.
