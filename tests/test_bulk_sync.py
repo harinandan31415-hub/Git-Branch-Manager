@@ -188,7 +188,11 @@ class BulkSyncCoordinatorTests(unittest.TestCase):
         self.assertEqual(batch.status, OperationBatchStatus.COMPLETED)
         self.assertEqual(
             [entry.status for entry in batch.items],
-            [OperationItemStatus.SUCCEEDED, OperationItemStatus.SUCCEEDED],
+            [
+                OperationItemStatus.SUCCEEDED,
+                OperationItemStatus.NOT_SELECTED,
+                OperationItemStatus.SUCCEEDED,
+            ],
         )
         self.assertEqual(batch.items[0].snapshot["head"], self.first.head)
         self.assertEqual(batch.items[0].snapshot["upstream_head"], self.first.upstream_head)
