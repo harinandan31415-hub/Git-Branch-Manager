@@ -15,7 +15,7 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 - [x] **Read-only status and sync preview:** Enumerate registered worktrees; report dirty state, upstream and local ahead/behind counts; verify fast-forward ancestry; and create a deterministic non-mutating preview. The service uses cached refs only and does not fetch, push, pull or edit worktree state.
 - [x] **Single-worktree guarded sync execution:** Explicitly refresh one configured upstream, revalidate the approved action under a cross-process branch lock, push the reviewed commit normally or fast-forward with `--ff-only`, and refuse unsafe/stale states. This does not complete bulk synchronization.
 - [x] **Branch/worktree management:** Discover local and cached remote branches; report full refs, commit IDs, upstreams and exact worktree paths; separately inspect advertised remote heads; surface new/updated/no-longer-advertised branches and cautious possible-rename hints; preview and create a worktree from an exact cached remote-tracking object ID; and report prunable, missing, non-directory, detached, locked and unattached-branch states for review. No automatic cleanup/delete/prune behavior exists. Windows validation on 2026-12-30: lifecycle-review tests **6 passed in 16.00s**; full suite **127 passed, 1 skipped, 9 subtests passed in 497.33s**; `python -m compileall -q src tests` succeeded. The sole skip is `tests/test_registry.py:114`, where Windows denied directory-symlink creation with `WinError 1314`.
-- [ ] **Safe bulk operations:** Provide previewable fetch, status, safe update and push operations across selected/all repositories and branches, with per-branch results. The first selected push/fast-forward + fetch-only + journal/recovery slice is implemented. A new commit-bound approval contract now records local HEAD and cached upstream commit IDs in each preview, requires them for writes, revalidates both before and after fetch (even when the action label remains unchanged), and journals them for audit. Regression coverage for stale local HEAD, changed/rewound upstream, status IDs and bulk journal binding is committed; Windows/full-suite validation of this new contract is pending. Never force-push, silently overwrite uncommitted work or overwrite remote commits.
+- [ ] **Safe bulk operations:** Provide previewable fetch, status, safe update and push operations across selected/all repositories and branches, with per-branch results. The first selected push/fast-forward + fetch-only + journal/recovery slice is implemented. Its commit-bound approval contract records local HEAD and cached upstream commit IDs in each preview, revalidates both before and after fetch, and journals them for audit. The user validated this contract on Windows at `development` HEAD `151b1e2` (2026-12-30): focused status/sync/bulk tests **50 passed in 119.19s**; full suite **130 passed, 1 skipped, 9 subtests passed in 258.55s**; `compileall -q src tests` succeeded. The only skip is the existing directory-symlink privilege limitation (`WinError 1314`). A further guard now binds bulk fetch/push/fast-forward execution to the stable repository-registration ID in the preview; regression tests cover unregister/re-register between preview and execution. This latest guard still requires Windows validation. Never force-push, silently overwrite uncommitted work or overwrite remote commits.
 - [ ] **Useful status and diagnostics:** Report dirty/clean state, ahead/behind counts, divergence, conflicts, stale/orphaned worktrees, missing remotes and actionable error reasons.
 - [ ] **Configurable synchronization modes:** Support manual mode, push-after-manual-commit mode and full-auto mode. Full-auto must batch distinct changed files using configurable quiet/debounce periods and thresholds before creating a commit and pushing; it must not commit each raw filesystem notification independently.
 - [ ] **Event-driven local detection:** Use filesystem notifications and Git commit events/hooks. Normal operation must not continuously or recursively scan all project files. Exclusions, duplicate-event handling, self-event suppression and watcher-overflow recovery must be tested.
@@ -84,7 +84,7 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 - Repository: **harinandan31415-hub/Git-Branch-Manager**.
 - Active branch: **development**; preserve `main` as the read-only conversation-archive branch.
 - Latest verified `development` HEAD before the continuity updates: **230f36df1b679cfa945a7ade3f9a121eaebf7bad416abe85f263f8c3ae268698**.
-- Latest verified `main` HEAD: **46bf6a6229d3171943f8e913aea9b216ad2886558502ed16f5db823dfceb4586**; unchanged.
+- Latest verified `main` HEAD: **9f2242cbae4b3bf7d266adf073a78d29e11280690c059165cc3fafbb342f4764**; unchanged.
 - Branch/worktree management is complete against its current scope: cached inventory, remote advertised-head review, reviewed exact-cached-OID worktree creation and non-mutating lifecycle review. Cleanup remains review-only; no prune/delete API exists.
 - Latest confirmed user-reported Windows validation **before the commit-bound approval changes** (development HEAD `d3497d2...`): lifecycle tests **6 passed in 16.00s**; full suite **127 passed, 1 skipped, 9 subtests passed in 497.33s**; `python -m compileall -q src tests` succeeded. The only skip is `tests/test_registry.py:114`, the Windows directory-symlink privilege limitation (`WinError 1314`). This is the baseline, not validation of the newer commits below.
 - Commit-bound synchronization approval code and tests are committed on `development`:
@@ -101,12 +101,12 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 
 ## Next Action
 
-Validate the commit-bound synchronization approval slice on Windows:
+Validate the repository-registration identity guard on Windows:
 
-1. In GitHub Desktop, select **Git Branch Manager**, confirm **development**, click **Fetch origin**, then **Pull origin**. Verify the latest implementation and documentation commits are present.
-2. Run the focused status, sync and bulk tests:
+1. In GitHub Desktop, select **Git Branch Manager**, confirm **development**, click **Fetch origin**, then **Pull origin**. Ensure the new implementation and tests are present.
+2. Run the focused synchronization and bulk tests:
    ```powershell
-   .\.venv\Scripts\python.exe -W error::ResourceWarning -m pytest -q tests/test_status.py tests/test_sync.py tests/test_bulk_sync.py
+   .\.venv\Scripts\python.exe -W error::ResourceWarning -m pytest -q tests/test_sync.py tests/test_bulk_sync.py
    ```
 3. If those pass, run the full suite:
    ```powershell
@@ -116,10 +116,5 @@ Validate the commit-bound synchronization approval slice on Windows:
    ```powershell
    .\.venv\Scripts\python.exe -m compileall -q src tests
    ```
-5. Report exact results. Pay attention to:
-   - local HEAD changed after preview is rejected before fetch;
-   - cached upstream changed/rewound after preview is rejected even if action remains PUSH;
-   - fetch-only still works on dirty worktrees and receives no write-approval arguments;
-   - bulk push/fast-forward receives the previewed IDs and the journal stores both.
-6. Do not mark the bulk slice complete until these tests and Windows validation pass. Do not trigger GitHub Actions while usage is exhausted.
-
+5. Confirm that unregistering and re-registering the same Git worktree between preview and execution rejects both bulk sync and fetch before the start callback or Git fetch, and that ordinary dirty-worktree fetch-only remains safe. Report exact results and the skip reason.
+6. Keep the overall goal ACTIVE and the Safe Bulk Operations criterion unchecked until the broader selected/all-branch slice is complete. Do not trigger GitHub Actions while usage is exhausted.

@@ -436,7 +436,7 @@ Do not add cleanup, pruning, branch deletion or filesystem deletion APIs. Keep t
 
 - Repository: `harinandan31415-hub/Git-Branch-Manager`; active branch: `development`.
 - Live `development` HEAD at session start: `45b01237377280ff5dc4d28fa29b1d16aa3013ca6554b188c33d3082af3beea8`, a documentation-only checkpoint recording the completed Windows validation and next lifecycle slice.
-- `main` archive HEAD at session start: `46bf6a6229d3171943f8e913aea9b216ad2886558502ed16f5db823dfceb4586`; no writes were made to `main`.
+- `main` archive HEAD at session start: `9f2242cbae4b3bf7d266adf073a78d29e11280690c059165cc3fafbb342f4764`; no writes were made to `main`.
 - Re-enumerated `main/Our Chats on this project/`: 10 files are present — the master index and `Git Branch Manager 0.md` through `Git Branch Manager 8.md`. Read the index as navigation and chat 0 as the original requirements/design reference. The index title/metadata refers to a different story-world index, so do not treat its unrelated canon labels as project requirements.
 - No pull requests were returned. The exact starting HEAD had no combined commit statuses and no push-event workflow runs. These empty results are not CI evidence.
 - GitHub Actions remains unavailable by project instruction; no workflow was triggered. FileSystem MCP remains prohibited and unused.
@@ -511,7 +511,7 @@ Results against those exact source/test bytes:
 
 - Repository: `harinandan31415-hub/Git-Branch-Manager`; implementation branch: `development`; `main` remains the read-only archive.
 - Live `development` HEAD before this correction: `82a10f80e2af9c2d789f154074c1fa376d225d31d2d25f0d6e54fd9c453176c8`.
-- `main` HEAD: `46bf6a6229d3171943f8e913aea9b216ad2886558502ed16f5db823dfceb4586`; no writes were made to it.
+- `main` HEAD: `9f2242cbae4b3bf7d266adf073a78d29e11280690c059165cc3fafbb342f4764`; no writes were made to it.
 - Re-enumerated `main/Our Chats on this project/`: 10 files are present — the master index and `Git Branch Manager 0.md` through `Git Branch Manager 8.md`. The master index's title and metadata refer to an unrelated story-world index, so it is only a navigation artifact; `Git Branch Manager 0.md` confirms the original product requirements (Python core, PowerShell Windows integration, GitHub Desktop-first workflow, multiple Git worktrees and event-driven bidirectional sync without continuous scanning).
 - Read `AI_CONTEXT.md`, `docs/ACTIVE_GOAL.md`, this handoff, the index and original conversation 0; current code and explicit constraints remain consistent with them.
 - No open pull requests were found. The last checked combined status and push-workflow results for `82a10f8...` were empty; this is **not** a passing CI result. Actions usage remains exhausted, so no workflow was triggered.
@@ -569,7 +569,7 @@ Keep the overall project goal ACTIVE. Preserve `main`, do not trigger GitHub Act
 - Repository: `harinandan31415-hub/Git-Branch-Manager`.
 - Implementation branch: `development`; `main` remains the read-only conversation archive.
 - Starting implementation/documentation HEAD for this slice: `230f36df1b679cfa945a7ade3f9a121eaebf7bad416abe85f263f8c3ae268698`.
-- `main` HEAD remains `46bf6a6229d3171943f8e913aea9b216ad2886558502ed16f5db823dfceb4586`.
+- `main` HEAD remains `9f2242cbae4b3bf7d266adf073a78d29e11280690c059165cc3fafbb342f4764`.
 - The prior lifecycle path/mock correction is now validated by the user on Windows; details below.
 - GitHub Actions usage is still exhausted. Do not trigger or rerun workflows. FileSystem MCP remains prohibited and unused.
 
@@ -642,3 +642,65 @@ Regression tests cover:
 
 Keep the overall goal ACTIVE. Preserve `main`, do not run hosted Actions until the user says usage is available again, and do not use FileSystem MCP.
 
+
+
+## Latest session update — Windows validation and repository-registration-bound bulk approvals (2026-12-30)
+
+### Live repository state at resume
+
+- Repository: `harinandan31415-hub/Git-Branch-Manager`.
+- Working branch: `development`; starting HEAD: `151b1e2cb0f56ff8015bf6eaf2dd5d716af659b2f830b584d694e32b7ad8da65`.
+- Archive branch `main` was read-only throughout this session; live starting HEAD: `9f2242cbae4b3bf7d266adf073a78d29e11280690c059165cc3fafbb342f4764`.
+- No open pull requests. No Actions run targets the current starting HEAD. The latest returned runs are failures on older commits; hosted Actions remains restricted/exhausted, so do not queue or rerun workflows. Use `[skip ci]` on commits during this restriction.
+- Re-enumerated `main/Our Chats on this project/`; transcripts 0–9 are present. Read the master index and original `Git Branch Manager 0.md`. The original user requirements confirm multi-branch worktree folders, reverse local-to-GitHub push, automated bidirectional sync without constant scanning, GitHub Desktop as the normal interface, and a reusable multi-repository tool.
+
+### User-reported Windows validation at starting HEAD
+
+The user ran these commands on the exact starting checkout:
+
+- Focused status/sync/bulk suite: **50 passed in 119.19s**.
+- Full pytest suite: **130 passed, 1 skipped, 9 subtests passed in 258.55s**.
+- `python -m compileall -q src tests`: succeeded.
+- The only skip remains `tests/test_registry.py:114`, because Windows denied directory-symlink creation with `WinError 1314`.
+
+This validates the commit-bound approval contract at starting HEAD `151b1e2...`, including stale local HEAD and changed/rewound upstream rejection, bulk commit-ID propagation/journaling, and fetch-only separation. It supersedes the earlier handoff's pending validation note for that specific slice. It does not validate the new repository-registration identity guard below.
+
+### New safety gap and implementation
+
+A bulk preview already records `SyncPlanItem.repository_id`, and the SQLite journal stores it, but the bulk coordinator previously passed only the worktree path, branch, upstream and commit IDs into the sync coordinator. If the same Git repository was unregistered and re-registered between preview and execution, its path, branch and commit pair could still match while the registry identity had changed.
+
+The new guard now:
+
+1. Requires every selected bulk item to contain a non-empty stable repository-registration ID.
+2. Passes that ID through both selected bulk sync (push/fast-forward) and fetch-only operations.
+3. Makes `SyncCoordinator.execute()` and `refresh_upstream()` reject a different current registry ID before the operation-start callback and before Git fetch/write operations.
+4. Keeps the parameter optional for direct coordinator callers that do not originate from a bulk preview; bulk operations always supply it.
+5. Adds orchestration assertions and Git-backed regression tests for unregister/re-register between preview and both sync and fetch, plus rejection of a missing preview repository ID.
+
+Files changed in this slice:
+
+- `src/git_branch_manager/sync.py`
+- `src/git_branch_manager/bulk.py`
+- `tests/test_sync.py`
+- `tests/test_bulk_sync.py`
+
+### Validation gate and next action
+
+- The code and regression tests are being committed on `development` in this session.
+- **The repository-registration identity guard has not yet been run locally or on Windows.** No hosted Actions workflow was triggered. Do not claim the new slice passes until the user's checkout runs it.
+- In GitHub Desktop, fetch and pull the updated `development` branch, then run:
+
+  ```powershell
+  .\.venv\Scripts\python.exe -W error::ResourceWarning -m pytest -q tests/test_sync.py tests/test_bulk_sync.py
+  ```
+
+  If focused tests pass, run:
+
+  ```powershell
+  .\.venv\Scripts\python.exe -W error::ResourceWarning -m pytest -q
+  .\.venv\Scripts\python.exe -m compileall -q src tests
+  ```
+
+- Verify that a stale repository ID after unregister/re-register is rejected before fetch/push for both bulk sync and fetch-only; confirm correct-ID fetch-only still preserves dirty files; report the exact counts and skip reason.
+- Keep `docs/ACTIVE_GOAL.md` ACTIVE and leave the overall Safe Bulk Operations criterion unchecked. The next larger work remains full previewable selected/all-branch fetch, status, safe update and push reporting, followed by event-driven local and remote monitoring.
+- Never modify `main`; do not use FileSystem MCP; do not trigger GitHub Actions while usage is exhausted.

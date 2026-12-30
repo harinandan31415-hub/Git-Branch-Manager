@@ -59,8 +59,8 @@ class FakeSyncCoordinator:
         self.items = {candidate.worktree_path: candidate for candidate in items}
         self.failures = failures or set()
         self.exceptions = exceptions or set()
-        self.calls: list[tuple[Path, SyncAction, str | None, str | None, str | None, str | None]] = []
-        self.refresh_calls: list[tuple[Path, str | None, str | None]] = []
+        self.calls: list[tuple[Path, SyncAction, str | None, str | None, str | None, str | None, str | None]] = []
+        self.refresh_calls: list[tuple[Path, str | None, str | None, str | None]] = []
         self.busy = False
 
     def execute(
@@ -68,6 +68,7 @@ class FakeSyncCoordinator:
         path: Path,
         action: SyncAction,
         *,
+        expected_repository_id: str | None = None,
         expected_branch: str | None = None,
         expected_upstream: str | None = None,
         expected_head: str | None = None,
@@ -75,7 +76,7 @@ class FakeSyncCoordinator:
         on_started=None,
     ) -> SyncOperationResult:
         self.calls.append((
-            path, action, expected_branch, expected_upstream,
+            path, action, expected_repository_id, expected_branch, expected_upstream,
             expected_head, expected_upstream_head,
         ))
         if on_started is not None:
@@ -89,11 +90,12 @@ class FakeSyncCoordinator:
         self,
         path: Path,
         *,
+        expected_repository_id: str | None = None,
         expected_branch: str | None = None,
         expected_upstream: str | None = None,
         on_started=None,
     ) -> SyncOperationResult:
-        self.refresh_calls.append((path, expected_branch, expected_upstream))
+        self.refresh_calls.append((path, expected_repository_id, expected_branch, expected_upstream))
         if on_started is not None:
             on_started()
         selected = self.items[path]
@@ -159,7 +161,7 @@ class BulkSyncCoordinatorTests(unittest.TestCase):
         self.assertEqual(
             self.executor.calls[0][2:],
             (
-                self.first.branch, self.first.upstream,
+                self.first.repository_id, self.first.branch, self.first.upstream,
                 self.first.head, self.first.upstream_head,
             ),
         )
@@ -236,8 +238,8 @@ class BulkSyncCoordinatorTests(unittest.TestCase):
         self.assertEqual(
             self.executor.refresh_calls,
             [
-                (dirty.worktree_path, dirty.branch, dirty.upstream),
-                (self.third.worktree_path, self.third.branch, self.third.upstream),
+                (dirty.worktree_path, dirty.repository_id, dirty.branch, dirty.upstream),
+                (self.third.worktree_path, self.third.repository_id, self.third.branch, self.third.upstream),
             ],
         )
         batch = self.journal.get_batch(outcome.operation_id)
@@ -322,6 +324,17 @@ class BulkSyncCoordinatorTests(unittest.TestCase):
         with self.assertRaises(BulkSyncError):
             self.bulk.execute(plan, (incomplete,))
         self.assertEqual(self.executor.calls, [])
+
+    def test_missing_repository_registration_id_is_rejected_for_both_modes(self) -> None:
+        incomplete = replace(self.first, repository_id="")
+        plan = SyncPlan((incomplete,))
+
+        with self.assertRaises(BulkSyncError):
+            self.bulk.execute(plan, (incomplete,))
+        with self.assertRaises(BulkSyncError):
+            self.bulk.fetch_only(plan, (incomplete,))
+        self.assertEqual(self.executor.calls, [])
+        self.assertEqual(self.executor.refresh_calls, [])
 
     def test_empty_selection_is_a_no_op(self) -> None:
         outcome = self.bulk.execute(self.plan, ())

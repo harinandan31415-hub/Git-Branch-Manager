@@ -96,6 +96,7 @@ class SyncCoordinatorTests(unittest.TestCase):
     ):
         approved = item or self.preview_item()
         expectations = {
+            "expected_repository_id": approved.repository_id,
             "expected_branch": approved.branch,
             "expected_upstream": approved.upstream,
             "expected_head": approved.head,
@@ -229,6 +230,48 @@ class SyncCoordinatorTests(unittest.TestCase):
         self.assertEqual(marker.read_text(encoding="utf-8"), "leave it untouched")
         self.assertEqual(git(self.repo, "rev-parse", "HEAD"), head)
         self.assertEqual((result.after.ahead, result.after.behind), (0, 1))
+
+    def test_sync_rejects_repository_registration_recreated_after_preview(self) -> None:
+        self.local_commit()
+        approved = self.preview_item()
+        original_id = approved.repository_id
+        original_head = approved.head
+        self.assertTrue(self.registry.unregister(original_id))
+        replacement = self.registry.register(self.repo).repository
+        self.assertNotEqual(replacement.id, original_id)
+        started = []
+
+        result = self.execute_previewed(
+            approved,
+            on_started=lambda: started.append(True),
+        )
+
+        self.assertFalse(result.success)
+        self.assertIn("repository registration changed since the preview", result.message)
+        self.assertEqual(started, [])
+        self.assertEqual(git(self.repo, "rev-parse", "HEAD"), original_head)
+
+    def test_refresh_rejects_repository_registration_recreated_after_preview(self) -> None:
+        approved = self.preview_item()
+        original_id = approved.repository_id
+        cached_upstream = git(self.repo, "rev-parse", "refs/remotes/origin/main")
+        self.assertTrue(self.registry.unregister(original_id))
+        replacement = self.registry.register(self.repo).repository
+        self.assertNotEqual(replacement.id, original_id)
+        started = []
+
+        result = self.coordinator.refresh_upstream(
+            self.repo,
+            expected_repository_id=original_id,
+            expected_branch=approved.branch,
+            expected_upstream=approved.upstream,
+            on_started=lambda: started.append(True),
+        )
+
+        self.assertFalse(result.success)
+        self.assertIn("repository registration changed since the preview", result.message)
+        self.assertEqual(started, [])
+        self.assertEqual(git(self.repo, "rev-parse", "refs/remotes/origin/main"), cached_upstream)
 
     def test_stale_push_preview_is_rejected_after_remote_advance(self) -> None:
         local_head = self.local_commit()

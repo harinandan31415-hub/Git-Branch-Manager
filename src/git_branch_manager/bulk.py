@@ -149,6 +149,8 @@ class BulkSyncCoordinator:
                 raise BulkSyncError(
                     f"Action '{item.action.value}' is not eligible for automatic bulk synchronization"
                 )
+            if not isinstance(item.repository_id, str) or not item.repository_id.strip():
+                raise BulkSyncError("Every selected item must include its stable repository registration ID")
             if not item.branch or not item.upstream:
                 raise BulkSyncError("Every selected item must include its branch and configured upstream")
             if sync_actions and (not item.head or not item.upstream_head):
@@ -225,6 +227,7 @@ class BulkSyncCoordinator:
                 if operation == "bulk-fetch":
                     outcome = self.sync_coordinator.refresh_upstream(
                         item.worktree_path,
+                        expected_repository_id=item.repository_id,
                         expected_branch=item.branch,
                         expected_upstream=item.upstream,
                         on_started=mark_started,
@@ -233,6 +236,7 @@ class BulkSyncCoordinator:
                     outcome = self.sync_coordinator.execute(
                         item.worktree_path,
                         item.action,
+                        expected_repository_id=item.repository_id,
                         expected_branch=item.branch,
                         expected_upstream=item.upstream,
                         expected_head=item.head,

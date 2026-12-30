@@ -162,16 +162,24 @@ class SyncCoordinator:
         self,
         worktree_path: str | os.PathLike[str],
         *,
+        expected_repository_id: str | None = None,
         expected_branch: str | None = None,
         expected_upstream: str | None = None,
         on_started: Callable[[], None] | None = None,
     ) -> SyncOperationResult:
         """Fetch one configured upstream after rechecking the preview identity.
 
+        When supplied, the repository ID must still identify the same registry
+        entry that produced the preview.
+
         A fetch updates only the remote-tracking ref and is safe on a dirty
         worktree. The callback is committed while holding the branch lock,
         immediately before the fetch begins.
         """
+        if expected_repository_id is not None and (
+            not isinstance(expected_repository_id, str) or not expected_repository_id.strip()
+        ):
+            raise ValueError("expected_repository_id must be a non-empty string or None")
         if on_started is not None and not callable(on_started):
             raise TypeError("on_started must be callable")
         display_path = Path(worktree_path).expanduser().absolute()
@@ -179,6 +187,10 @@ class SyncCoordinator:
         branch: str | None = None
         try:
             record, manager, worktree = self._resolve_registered_worktree(display_path)
+            if expected_repository_id is not None and record.id != expected_repository_id:
+                raise SyncSafetyError(
+                    "The repository registration changed since the preview; rebuild the preview before continuing."
+                )
             branch = worktree.branch
             if expected_branch is not None and branch != expected_branch:
                 raise SyncSafetyError(
@@ -229,19 +241,24 @@ class SyncCoordinator:
         worktree_path: str | os.PathLike[str],
         expected_action: SyncAction,
         *,
+        expected_repository_id: str | None = None,
         expected_branch: str | None = None,
         expected_upstream: str | None = None,
         expected_head: str | None = None,
         expected_upstream_head: str | None = None,
         on_started: Callable[[], None] | None = None,
     ) -> SyncOperationResult:
-        """Refresh and execute only the exact commit pair shown in a preview.
+        """Refresh and execute only the exact repository and commit pair shown in a preview.
 
-        Branch, upstream, local HEAD and cached upstream HEAD expectations bind
-        the operation to one immutable preview. The upstream is fetched under
+        Repository registration ID, branch, upstream, local HEAD and cached
+        upstream HEAD expectations bind the operation to one immutable preview. The upstream is fetched under
         the branch lock; if either commit ID differs afterwards, execution is
         rejected even when the proposed action still has the same label.
         """
+        if expected_repository_id is not None and (
+            not isinstance(expected_repository_id, str) or not expected_repository_id.strip()
+        ):
+            raise ValueError("expected_repository_id must be a non-empty string or None")
         if not isinstance(expected_action, SyncAction) or expected_action not in {SyncAction.PUSH, SyncAction.FAST_FORWARD}:
             raise ValueError("Only an explicitly previewed push or fast-forward may be executed")
         if not isinstance(expected_branch, str) or not expected_branch:
@@ -260,6 +277,10 @@ class SyncCoordinator:
         branch: str | None = None
         try:
             record, manager, worktree = self._resolve_registered_worktree(display_path)
+            if expected_repository_id is not None and record.id != expected_repository_id:
+                raise SyncSafetyError(
+                    "The repository registration changed since the preview; rebuild the preview before continuing."
+                )
             branch = worktree.branch
             if expected_branch is not None and branch != expected_branch:
                 raise SyncSafetyError(
