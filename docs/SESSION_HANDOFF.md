@@ -1009,3 +1009,17 @@ Obtain a reliable exact local checkout or byte-verified source snapshot through 
 
 ### Next action
 Restore an approved exact, runnable checkout or source-validation route. Then implement the typed preview facts, full-preview result/journal model and selected/all-eligible orchestration as one tested vertical slice. Keep the goal ACTIVE and `main` read-only.
+
+## CI availability probe — 2026-12-30
+
+- Rechecked the enabled `Tests` workflow (`.github/workflows/tests.yml`, workflow ID `473216959`).
+- Existing run #10, attempt 2 (`52704260829`), targeted obsolete commit `f5fd41eb263d36eee87b7dbe321d941094d1d8788f2c7d9846acb61272c21c30`. GitHub allocated hosted jobs, including Windows Server 2025, but checkout failed because that commit SHA was no longer fetchable from the remote `development` branch. Python setup and test steps were skipped in the Windows job; all six matrix jobs concluded failure at checkout. This is not an application test failure and is not a passing CI result.
+- Current `development` HEAD `21c9ed479195d8ea77c3d98d549e9a99a7fa2dfee320adff197383032a607c9a` has no push-event workflow runs or combined status checks. The container's `git ls-remote` still fails with DNS resolution for `github.com`.
+- Runner allocation is demonstrably working, but the run does not establish that the Actions usage allowance is restored. No workflow was triggered in this resume. Keep the recorded no-trigger restriction until the user explicitly confirms the allowance is available.
+- The GitHub archive index and new transcript `Git Branch Manager 12.md` were re-enumerated on `main`; the transcript confirms the same bulk-orchestration objective and the incomplete checkout attempt. `main` remains read-only.
+- No source or test files changed. Safe Bulk Operations remains ACTIVE and unchecked. Do not publish code changes until an exact runnable validation route is restored.
+
+### Next action
+
+Restore a reliable exact-source test route: either an approved working local checkout, or explicit confirmation that hosted Actions usage is available followed by a fresh run against the current `development` commit (not the obsolete SHA from run #10). Then implement the documented typed preview facts, per-preview result/disposition model, full-preview SQLite journal, and selected/all-eligible fetch/sync methods as one tested slice. Run focused bulk/journal/status tests, the full suite and compile checks; obtain fresh Windows evidence before closing the bulk milestone.
+
