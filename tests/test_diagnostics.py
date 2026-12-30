@@ -58,7 +58,8 @@ class RepositoryDiagnosticsTests(unittest.TestCase):
 
         self.assertEqual(report.health, RepositoryHealth.HEALTHY)
         self.assertEqual(report.diagnostics, ())
-        self.assertEqual(calls, [self.repository])
+        self.assertEqual(len(calls), 1)
+        self.assertTrue(calls[0].samefile(self.repository))
         self.assertEqual(report.status.inventory.configured_remotes, ("origin",))
 
     def test_dirty_worktree_requires_attention_without_mutation(self) -> None:
@@ -147,7 +148,8 @@ class RepositoryDiagnosticsTests(unittest.TestCase):
         self.assertIn(DiagnosticCode.WORKTREE_PRUNABLE, self.codes(report))
         missing = next(item for item in report.diagnostics
                        if item.code is DiagnosticCode.WORKTREE_MISSING)
-        self.assertEqual(missing.worktree_path, stale_path)
+        expected_path = stale_path.parent.resolve() / stale_path.name
+        self.assertEqual(missing.worktree_path, expected_path)
         self.assertEqual(report.health, RepositoryHealth.BLOCKED if any(
             item.severity is DiagnosticSeverity.ERROR for item in report.diagnostics
         ) else RepositoryHealth.NEEDS_ATTENTION)
