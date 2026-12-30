@@ -116,7 +116,7 @@ These choices must be verified with focused prototypes and tests before being ma
 - `SymbolicRemoteHead` represents remote symbolic default-branch pointers separately, so entries such as `origin/HEAD` are not offered as real branch choices.
 - The inventory also returns the full worktree list, preserving detached, bare, locked and prunable metadata. It does not fetch, contact remotes, prune refs, create branches, check out branches or add/remove worktrees.
 - The new tests cover checked-out and unattached local branches, slash-containing names, multiple remotes, symbolic remote HEAD, offline inventory/ref immutability, and detached/locked worktrees.
-- Focused validation: four Git-backed scenarios passed in an isolated Linux harness using temporary repositories. The changed source, export and test blobs were independently verified byte-for-byte against GitHub blob SHA-256 values. The harness used a compatible test adapter and did not run the complete project suite; exact-checkout, full-suite, package-build and Windows validation remain outstanding.
+- Initial inventory validation used four Git-backed scenarios in an isolated Linux harness with temporary repositories; changed source/export/test blobs were byte-verified. That early isolated-harness note is historical: subsequent user-reported full Windows-suite validation now covers the current repository, including this inventory and remote-worktree creation.
 
 ### Remaining lifecycle work
 
@@ -261,5 +261,5 @@ This is a separate, user-reviewed write operation. It must not be triggered auto
 
 - \`RemoteWorktreeCoordinator\` implements this contract in \`src/git_branch_manager/remote_worktrees.py\`; public types are exported from the package.
 - Source implementation commit: \`f54ceaa8f9eeb6fda16583fe760ab74614a774cda08b2b1ae837f4a7c83726bc\`; export commit: \`37805bb24141d790e0500f216893eb3a50225329d0836964af165874e2ab8b62\`; final focused test commit: \`d96b9d3c2ed1ae8c6146360a32cc8161c76e71af17b6d069d4750e0b53e72105\`.
-- Twelve new Git-backed tests pass in an isolated byte-verified snapshot. Combined remote-inspection and creation tests: **22 passed, 5 subtests passed**; isolated \`compileall\` passed.
-- This snapshot uses a minimal package import shim, not the complete package tree. Full-project imports, full suite and Windows validation for this new feature remain pending. The earlier 109-pass Windows run covered the read-only remote-inspection feature only.
+- Twelve new Git-backed tests pass in an isolated byte-verified snapshot. User-reported Windows validation after correction commit `83899510aac6900a92d7b405a98740d38217ce14cc31dd88743b08654c1e57b0`: focused creation suite **12 passed in 94.57s**; combined remote suites **22 passed, 5 subtests passed in 143.89s**; full suite **121 passed, 1 skipped, 9 subtests passed in 427.99s**; `python -m compileall -q src tests` completed successfully.
+- The earlier isolated snapshot used a minimal package import shim, not the complete package tree; it was not full-project evidence. The later full-suite Windows run supersedes that validation gap for the current committed repository. The one skipped test is `tests/test_registry.py:114`, because the Windows account lacks permission to create a directory symlink (`WinError 1314`). No production source change was needed for the path-assertion correction.
