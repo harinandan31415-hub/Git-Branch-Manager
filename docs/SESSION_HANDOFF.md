@@ -460,3 +460,48 @@ Do not add cleanup, pruning, branch deletion or filesystem deletion APIs. Keep t
 2. Implement the documented read-only lifecycle review projection and Git-backed tests on `development` only.
 3. Run focused lifecycle tests, the full Windows suite and compileall against the exact resulting commit. Keep the overall goal ACTIVE and do not add cleanup, prune, deletion, unlock or implicit attach operations.
 
+## Latest session update — 2026-12-30 (read-only lifecycle review implemented)
+
+### Verified GitHub state and commits
+
+- Repository: `harinandan31415-hub/Git-Branch-Manager`; active branch: `development`.
+- Starting HEAD for this implementation session: `2b9dc6f1d3472054f72b4775d1b7d2271c4f403871902ef5d61afa5e9d8c5527`.
+- Implemented `src/git_branch_manager/lifecycle_review.py` in code commit `553113dc099a81f09a5fe52769cb83545ce1c62cf4fd5c55df1ab67d2657610a`.
+- Added `tests/test_lifecycle_review.py` in test commit `e725f4362f2a6ad17f6789e8ac3d1a08319277f1279983a5b19cdd5898e684ab`.
+- Exported the public review API from `src/git_branch_manager/__init__.py` in commit `34317236cfdfb9ecd3f4d24d684fb567b57b987edf71b3dd8622a19d2d2c0480`.
+- Updated `docs/ARCHITECTURE.md`, `docs/ACTIVE_GOAL.md` and this handoff after the implementation. All commits use `[skip ci]`.
+
+### Implementation
+
+- `WorktreeLifecycleReviewer.review()` obtains exactly one `BranchInventory` snapshot and passes it to `review_branch_inventory()`.
+- Immutable result types: `WorktreeLifecycleReview`, `WorktreeReviewRecord`, `WorktreeReviewFinding`, `WorktreeReviewKind`, `AttachableBranchCandidate`; path-inspection failures raise `WorktreeLifecycleReviewError`.
+- Findings: `PRUNABLE`, `MISSING_PATH`, `PATH_NOT_DIRECTORY`, `DETACHED` and `LOCKED`.
+- Original `WorktreeInfo` objects are retained in warning records. Git-provided prunable and lock reasons are preserved exactly. Missing/non-directory explanations are application-authored.
+- Unattached branches are candidates only when their original `LocalBranchInfo.worktree_paths` is empty. A branch associated with a missing/prunable registered worktree is deliberately excluded.
+- Permission errors and other unexpected path-inspection errors are explicit failures, not missing-path warnings.
+- The code adds no cleanup, prune, delete, unlock, fetch, checkout or implicit attach operation.
+
+### Focused byte-verified validation
+
+A local Python 3.13.5 / Git 2.47.3 snapshot was assembled from the exact GitHub blob bytes for the dependencies and feature/test files. Verified blob IDs:
+
+- `src/git_branch_manager/git.py`: `4c77ed0f72a6b9676e68110800261722fc5db1c6894387b9d8351f6032cfde0c`.
+- `src/git_branch_manager/worktrees.py`: `0566dadd7656614a8e6245b9658ef2d307edc63b8b561b1c52047fd787fadbad`.
+- `src/git_branch_manager/lifecycle_review.py`: `b92a41b7c17f40783411320964c91f5de0473ceacb9375d290401d313bf0b8a9`.
+- `tests/test_lifecycle_review.py`: `ddb64eb363e2f5a4c9541ebdbadf184a60628b37aa60233c8eb26b57703924ba`.
+
+Results against those exact source/test bytes:
+
+- `pytest -q tests/test_lifecycle_review.py`: **6 passed in 1.24s**.
+- Compilation of the focused source and test snapshot succeeded.
+- Tests cover normal/unattached branches, missing + prunable worktrees, exact prunable reason preservation, detached/locked worktrees, non-directory paths, permission-error handling, exactly one inventory call, the allowed read-only Git command set and unchanged refs/HEAD/index/status/worktree list/tracked files.
+
+**Validation limitation:** This was a focused snapshot containing the exact relevant modules and feature tests, not a full reconstruction of all repository modules. It did not validate the entire package import graph, full test suite, Windows behaviour or the public `__init__.py` import path. The package export was committed but needs full-checkout validation.
+
+### Next action
+
+- User should pull the latest `development` branch in GitHub Desktop.
+- Run `pytest -q tests/test_lifecycle_review.py`, then full `pytest -q` and `python -m compileall -q src tests` on Windows.
+- Record exact Windows results. Keep the branch/worktree-management milestone and overall project goal ACTIVE until the full validation gate is satisfied.
+- GitHub Actions usage remains exhausted; do not trigger or rerun workflows. FileSystem MCP remains prohibited and unused. `main` remains read-only.
+
