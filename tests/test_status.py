@@ -125,8 +125,7 @@ class RepositoryStatusTests(unittest.TestCase):
         reports = self.service.collect()
         self.assertEqual(len(reports[0].worktrees), 2)
         plan = self.planner.build(reports)
-        # Git may report a Windows 8.3 short path while the test's Path uses
-        # the long username path. Compare filesystem identity, not spelling.
+        # Git may report a Windows 8.3 short path; compare filesystem identity, not spelling.
         linked_item = next(item for item in plan.items if item.worktree_path.samefile(linked))
         self.assertEqual(linked_item.action, SyncAction.REVIEW)
 
@@ -145,3 +144,16 @@ class RepositoryStatusTests(unittest.TestCase):
         status = self._single()
         self.assertEqual((status.ahead, status.behind), (0, 0))
         self.assertEqual(self._plan_action(), SyncAction.IN_SYNC)
+
+    def test_registered_repositories_and_worktrees_are_ordered_deterministically(self) -> None:
+        beta = self.base / "Projects" / "Beta"
+        make_repository(beta)
+        self.registry.register(beta)
+        reports = self.service.collect()
+        self.assertEqual([item.repository.name for item in reports], ["Alpha", "Beta"])
+        plan = self.planner.build(reversed(reports))
+        self.assertEqual([item.repository_name for item in plan.items], ["Alpha", "Beta"])
+
+
+if __name__ == "__main__":
+    unittest.main()
