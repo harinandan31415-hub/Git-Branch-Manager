@@ -55,7 +55,7 @@ class WorktreeStatus:
     upstream_availability: UpstreamAvailability = UpstreamAvailability.NOT_CONFIGURED
     configured_remote: str | None = None
     configured_upstream_ref: str | None = None
-    conflicted: bool = False
+    conflicted: bool | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -182,7 +182,7 @@ class RepositoryStatusService:
         if worktree.bare:
             return WorktreeStatus(
                 worktree, None, None, None, None, head=head,
-                conflicted=conflicted,
+                conflicted=False,
                 upstream_availability=UpstreamAvailability.NOT_APPLICABLE,
             )
 
@@ -282,7 +282,8 @@ class RepositoryStatusService:
         except (GitError, OSError) as exc:
             return WorktreeStatus(
                 worktree, dirty, upstream, None, None, error=str(exc),
-                head=head, upstream_availability=UpstreamAvailability.RESOLUTION_ERROR,
+                head=head, conflicted=conflicted,
+                upstream_availability=UpstreamAvailability.RESOLUTION_ERROR,
                 configured_remote=remote, configured_upstream_ref=target_ref,
             )
 
