@@ -6,8 +6,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 from git_branch_manager import (
-    GitCommandError,
-    GitResult,
     GitRunner,
     RemoteWorktreeCoordinator,
     RemoteWorktreeCreationError,
@@ -144,9 +142,8 @@ class RemoteWorktreeCoordinatorTests(unittest.TestCase):
         original = self.runner.run
 
         def fail_upstream(args, **kwargs):
-            if args and args[0] == "branch" and any(
-                str(arg).startswith("--set-upstream-to=") for arg in args
-            ):
+            if args and args[0] == "branch" and any(str(arg).startswith("--set-upstream-to=") for arg in args):
+                from git_branch_manager import GitCommandError, GitResult
                 result = GitResult(tuple(args), Path(kwargs["cwd"]), 1, "", "simulated upstream failure")
                 raise GitCommandError(result)
             return original(args, **kwargs)
@@ -164,7 +161,7 @@ class RemoteWorktreeCoordinatorTests(unittest.TestCase):
         plan = self.preview()
         with patch.object(self.runner, "run", wraps=self.runner.run) as run:
             self.coordinator.execute(plan)
-        calls = [call.args[0] for call in run.call_args_list]
+        calls = [item.args[0] for item in run.call_args_list]
         self.assertFalse(any(args and args[0] in {"fetch", "remote-prune"} for args in calls))
 
 
