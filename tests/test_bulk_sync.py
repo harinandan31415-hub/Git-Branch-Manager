@@ -452,6 +452,38 @@ class BulkSyncCoordinatorTests(unittest.TestCase):
         self.assertEqual(self.executor.calls, [])
         self.assertEqual(self.executor.refresh_calls, [])
 
+    def test_recovery_report_confirms_transition_when_final_readback_raises(self) -> None:
+        entry = OperationJournalEntry(
+            repository_id=self.first.repository_id,
+            repository_name=self.first.repository_name,
+            worktree_path=str(self.first.worktree_path),
+            branch=self.first.branch,
+            upstream=self.first.upstream,
+            action="push",
+            snapshot={},
+        )
+        batch = self.journal.create_batch("bulk-sync", (entry,))
+        self.journal.mark_running(batch.items[0].id)
+        original_mark_interrupted = self.journal.mark_interrupted
+
+        def mark_then_raise(item_id: str, message: str):
+            original_mark_interrupted(item_id, message)
+            raise RuntimeError("post-commit readback failure")
+
+        self.journal.mark_interrupted = Mock(side_effect=mark_then_raise)
+
+        report = self.bulk.recover_interrupted_report()
+
+        self.assertEqual(report.items[0].outcome, RecoveryOutcome.MARKED_INTERRUPTED)
+        self.assertIn("Journal readback confirms", report.items[0].message)
+        self.assertEqual(report.recovered_items[0].status, OperationItemStatus.INTERRUPTED)
+        self.assertEqual(
+            self.journal.get_batch(batch.id).items[0].status,
+            OperationItemStatus.INTERRUPTED,
+        )
+        self.assertEqual(self.executor.calls, [])
+        self.assertEqual(self.executor.refresh_calls, [])
+
     def test_recovery_leaves_item_alone_when_branch_lock_is_held(self) -> None:
         entry = OperationJournalEntry(
             repository_id=self.first.repository_id,

@@ -83,7 +83,7 @@ class RecoveryReport:
 
     @property
     def unresolved_items(self) -> tuple[RecoveryItemResult, ...]:
-        """Return items deliberately left running and unchanged."""
+        """Return items that were not confirmed as marked interrupted."""
         return tuple(
             result
             for result in self.items
@@ -216,14 +216,44 @@ class BulkSyncCoordinator:
                     item, RecoveryOutcome.LOCK_BUSY, message,
                 ))
             except Exception as exc:
-                message = (
-                    "Could not safely acquire the matching branch lock or persist the "
-                    "interrupted state; the journal item was left unchanged for review "
-                    f"({type(exc).__name__}: {exc})."
-                )
-                results.append(RecoveryItemResult(
-                    item, RecoveryOutcome.INSPECTION_FAILED, message,
-                ))
+                # The journal method may have committed the transition before a
+                # later readback/cleanup error was raised. Re-read durable state
+                # rather than incorrectly claiming that the item stayed RUNNING.
+                try:
+                    latest = self.journal.get_item(item.id)
+                except Exception as read_exc:
+                    latest = None
+                    readback_error = (
+                        f" Journal readback also failed ({type(read_exc).__name__}: {read_exc})."
+                    )
+                else:
+                    readback_error = ""
+
+                if latest is not None and latest.status is OperationItemStatus.INTERRUPTED:
+                    results.append(RecoveryItemResult(
+                        latest,
+                        RecoveryOutcome.MARKED_INTERRUPTED,
+                        "Journal readback confirms the item is marked interrupted. "
+                        "The recovery call raised after or during its finalization "
+                        f"({type(exc).__name__}: {exc}); no Git operation was replayed. "
+                        "Inspect Git state before creating a fresh preview.",
+                    ))
+                else:
+                    current_state = (
+                        f" The persisted journal status is '{latest.status.value}'."
+                        if latest is not None else
+                        " The persisted journal status could not be confirmed."
+                    )
+                    message = (
+                        "Could not confirm safe recovery finalization; do not retry this "
+                        "operation automatically. Inspect the persisted journal and Git state. "
+                        f"({type(exc).__name__}: {exc})."
+                        + current_state
+                        + readback_error
+                    )
+                    results.append(RecoveryItemResult(
+                        latest or item, RecoveryOutcome.INSPECTION_FAILED, message,
+                    ))
             else:
                 results.append(RecoveryItemResult(
                     recovered,
