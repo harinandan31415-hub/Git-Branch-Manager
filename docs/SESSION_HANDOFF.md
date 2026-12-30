@@ -978,3 +978,34 @@ Resume from the repository's live `development` branch and read `AI_CONTEXT.md`,
 ### Next action
 
 Obtain a reliable exact local checkout or byte-verified source snapshot through a supported route. Once that is available, implement the already-specified per-preview result model and journal states, then add selected/all-eligible fetch and sync orchestration with the documented regression matrix. Run focused bulk/journal/sync tests, the full suite and compileall; then obtain fresh Windows validation. Keep `main` read-only, do not trigger hosted Actions while restricted, and do not use FileSystem MCP.
+
+## Resume checkpoint — 2026-12-30 (bulk orchestration source review)
+
+### Verified GitHub state
+- Repository: `harinandan31415-hub/Git-Branch-Manager`.
+- Work only on `development`; starting HEAD for this review: `f8b5e74d064175e7816b47f298f6154935621bce3f3e23181de8941caf5ec833`.
+- `main` is the read-only archive branch at `2cf4e10138373663d25265630bc46b0c77f86765f4876e35e2e916f04441a9cf`.
+- The repository default branch is `main`, but project policy explicitly requires all implementation and project-context changes on `development`.
+- No pull requests are open. The starting `development` HEAD has no push-event Actions runs and no combined status checks. Hosted CI is unverified, not passing; Actions usage remains restricted.
+- Re-enumerated `main/Our Chats on this project/`: master index and transcripts 0–11 are present; no transcript 12 or later was present. Read the index and original transcript 0. The current operational project files and latest handoff remain authoritative.
+
+### Exact source checkpoint
+- Last source/test commit: `b8190b11c367bd9976f5011e6814b2bb0175d23854ac103e92b28d7b0f1f7b1d`.
+- Comparing it with the starting branch HEAD shows eight later commits, all limited to `docs/ACTIVE_GOAL.md`, `docs/ARCHITECTURE.md` and `docs/SESSION_HANDOFF.md`; the application source and tests are unchanged.
+- Existing user-reported Windows evidence therefore still applies to the unchanged code: focused bulk tests 24 passed; full suite 141 passed, 1 skipped, 9 subtests passed; compileall succeeded. This is historical user-reported validation from checkout `6219a390b5aa8fffd69a450a9883fd48f193e3d1a3a7c676d62713f45953d265`, with source/test changes through `b8190b1`. No fresh tests ran in this review.
+
+### Static review — exact implementation work remaining
+1. `src/git_branch_manager/bulk.py` currently has only selected-mode `execute(preview, selected_items)` and `fetch_only(preview, selected_items)`. It journals selected entries only and exposes attempted operation outcomes plus a cancellation remainder; it does not return exactly one disposition/result for every preview item. Its `attempted` property is `len(results)`, not the durable `started_at` marker required by the contract.
+2. `src/git_branch_manager/journal.py` currently lacks `SKIPPED` and `NOT_SELECTED` item statuses. Its batch aggregation must be extended for full-preview journals, including all-skipped/no-op, all-cancelled, all-failed, partial and needs-review batches.
+3. `src/git_branch_manager/worktrees.py` exposes typed `bare`, `detached`, `locked_reason` and `prunable_reason` facts. `status.py`'s `SyncPlanItem` does not preserve them and does not preserve the `WorktreeStatus.error` as a typed fact. Add typed preview metadata (or an equivalent typed safety classification) before all-fetch eligibility is implemented. Do not parse the planner's display reason text to decide whether a branch is fetchable.
+4. Reuse `SyncCoordinator.refresh_upstream()` and `SyncCoordinator.execute()`; they already revalidate repository registration, branch/upstream identity, exact local/upstream commit-pair approval for sync, dirty-worktree fetch-only behavior, per-branch locks, normal non-force push and fast-forward-only updates.
+5. Implement explicit `execute_all_eligible()` and `fetch_all_eligible()` methods, keep the selected APIs compatible, and produce one deterministic item result per preview entry. Full-preview journal entries must persist skipped and not-selected dispositions as well as attempted and cancelled entries. Cancellation remains between worktrees; recovery must never replay Git mutations.
+6. Add Git-backed tests for multi-repository/multi-branch mixed batches, dirty fetch-only without worktree changes, missing upstream, detached/bare/locked/prunable/uninspectable cases, stale approval identities, divergence, normal push, fast-forward-only, failure isolation, cancellation and every journal aggregation state.
+
+### Validation blocker
+- This runtime has Python/Git tooling but no exact project checkout. A fresh `git ls-remote` failed because `github.com` could not be resolved, and no byte-verified source snapshot is available.
+- GitHub Actions remain unavailable under the user's recorded usage restriction. FileSystem MCP remains prohibited and was not used.
+- Do not make or report an unvalidated source-code commit. The prior exact-source test evidence remains historical; it does not validate any new bulk orchestration.
+
+### Next action
+Restore an approved exact, runnable checkout or source-validation route. Then implement the typed preview facts, full-preview result/journal model and selected/all-eligible orchestration as one tested vertical slice. Keep the goal ACTIVE and `main` read-only.
