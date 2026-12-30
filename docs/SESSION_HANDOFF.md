@@ -910,3 +910,37 @@ After full bulk operations: local filesystem/Git event detection; secure authent
 ### New chat continuation
 
 Resume from the repository's live `development` branch and read `AI_CONTEXT.md`, `docs/ACTIVE_GOAL.md` and `docs/SESSION_HANDOFF.md`. The next action is the all-eligible bulk-operation design and implementation above. Keep `main` read-only and hosted Actions disabled until the user confirms availability.
+
+## Latest resume review — 2026-12-30 (selected/all-branch bulk orchestration)
+
+### Live GitHub checkpoint
+
+- Repository: `harinandan31415-hub/Git-Branch-Manager`.
+- Implementation branch: `development`; live HEAD: `f3659a571a58f1ac384eb858c2c166bdaa5e8d27ccb216db931d8815a4bb8bd1` (`docs: record Windows recovery validation and next bulk milestone [skip ci]`).
+- Latest source/test checkpoint: `b8190b11c367bd9976f5011e6814b2bb0175d23854ac103e92b28d7b0f1f7b1d`. Comparing that commit to the live tip shows only documentation changes in `docs/ACTIVE_GOAL.md` and `docs/SESSION_HANDOFF.md`; the validated application source/tests are unchanged.
+- `main` remains a read-only archive branch at `2cf4e10138373663d25265630bc46b0c77f86765f4876e35e2e916f04441a9cf`. Re-enumerated `main/Our Chats on this project/`; transcripts 0–11 and the master index are present. Read the index and original transcript 0. No archive or implementation changes were made on `main`.
+- Pull requests: 0. For live `development` HEAD `f3659a5`, the combined status endpoint returned 0 checks and push-event Actions returned 0 runs. Hosted CI is unverified, not passing.
+- GitHub Actions usage remains exhausted; no workflow was triggered. FileSystem MCP remains prohibited and unused.
+
+### Static implementation review
+
+- `BulkSyncCoordinator.preview()` already obtains one read-only status snapshot and builds a deterministic `SyncPlan`.
+- `execute(preview, selected_items)` and `fetch_only(preview, selected_items)` are selected-only APIs. There is no all-eligible entry point.
+- `BulkSyncResult` currently exposes the selected items, attempted `SyncOperationResult` values and a cancellation remainder. It does not expose one result for every item in the preview, so skipped, not-selected and needs-review branches are not consistently represented.
+- `_select()` rejects non-PUSH/FAST_FORWARD sync actions and rejects missing branch/upstream metadata before an operation can produce an item-level explanation. The journal batch is created only for the selected items. `OperationItemStatus` does not yet have an explicit `SKIPPED` value.
+- The planner already classifies preview entries as `IN_SYNC`, `PUSH`, `FAST_FORWARD`, `PAUSE`, `REVIEW` or `SKIP`, with a reason. `SyncCoordinator.refresh_upstream()` already supports dirty worktrees, revalidates the repository registration/branch/upstream under the branch lock, and changes only the configured remote-tracking ref. `SyncCoordinator.execute()` already binds sync to repository ID, branch, upstream, local HEAD and upstream HEAD, with normal push and `--ff-only` protections. The next slice should orchestrate these existing primitives rather than duplicate them.
+
+### Next implementation slice
+
+1. Add explicit all-eligible bulk entry points for safe synchronization and fetch-only. All-sync must submit only previewed `PUSH` and verified `FAST_FORWARD` items. Fetch-all may include dirty worktrees because fetch does not edit checked-out files; it must skip detached, missing-upstream, locked, prunable and otherwise review-only worktrees with reasons.
+2. Produce a deterministic per-preview-item result for selected and all-eligible runs. Represent items that were skipped, not selected, attempted, succeeded, failed, need review, or were not started after cancellation. Never execute a `PAUSE`, `REVIEW` or `SKIP` sync item.
+3. Persist per-item preview identity and final outcome in SQLite, including explicit skipped outcomes; ensure batch aggregation remains correct for all-skipped, mixed-success, failed, needs-review and cancelled batches. Preserve current selected API compatibility where practical.
+4. Keep cancellation between worktrees, per-branch locking, stable registration identity, exact commit-pair approval, normal non-force pushes, `--ff-only`, failure isolation and no automatic replay during recovery.
+5. Add mixed multi-repository/multi-branch Git-backed tests for dirty fetch-only, missing upstream, detached/locked/prunable/review-only branches, divergent histories, stale previews, push/fast-forward, per-item failures, cancellation and journal consistency.
+
+### Execution blocker and validation status
+
+- No code or test changes were made during this resume. The available container cannot resolve `github.com` (`git ls-remote` failed with DNS resolution error), so it cannot provide an exact checkout. GitHub Actions cannot be used while the user's allowance is exhausted. FileSystem MCP is expressly unavailable under the project rules.
+- No tests, compileall, package build or Windows checks were run in this resume. Do not interpret empty Actions/status results as passing evidence.
+- The previous user-reported Windows validation remains valid for the unchanged source/test checkpoint: focused `tests/test_bulk_sync.py` 24 passed in 3.28s; full suite 141 passed, 1 skipped, 9 subtests passed in 483.99s; compileall succeeded. The skip remains `tests/test_registry.py:114` (`WinError 1314`).
+- Keep the overall goal ACTIVE and Safe Bulk Operations unchecked. The next action is to obtain a supported exact or byte-verified local execution route, then implement and validate the selected/all-eligible orchestration slice above. Never use FileSystem MCP or trigger hosted Actions while their restrictions remain in force.
