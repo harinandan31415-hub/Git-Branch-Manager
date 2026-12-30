@@ -11,8 +11,8 @@
 - `main` is preserved; do not make implementation or context commits there.
 - Initial commit before project setup: `de8f3d7ec933a0af4fb5374bcee3f82fbef0e5141e64a2e1c84affe68a43a8c7`
 - Goal/context bootstrap checkpoint: `c1a8931dc429ca64482f99b958c8772a2107286e1ba63494f3e72e6617f02813` (documentation-only)
-- Latest code checkpoint: `4e0367e4e330284fa6d40d935ee8478adee762e7a755fcc675e486129ae57f37` (`feat: add read-only remote branch inspection [skip ci]`) on `development`; previous inventory checkpoint: `940bedfc095067986d0aadbc7c3a66b38946857c7ee45f52295758c47188dafa`. Preserve `main` as the archive branch.
-- Latest goal/handoff updates are documentation-only commits on `development` after the code checkpoint.
+- Earlier remote-inspection feature checkpoint: `4e0367e4e330284fa6d40d935ee8478adee762e7a755fcc675e486129ae57f37`. Later code checkpoints include reviewed remote worktree creation, lifecycle review, and commit-bound sync approvals (see the latest session update at the end of this file). The current implementation branch remains `development`; preserve `main` as the archive branch.
+- The latest active-goal, architecture and session-handoff updates are documentation-only commits on `development` after the corresponding code/test checkpoints.
 - Previous code checkpoint: `6b4ad5d67108c7e1eac40fab09936db9c413d0fff13ec80fe4dba67cc005019f`
 
 ## Product direction established
@@ -561,3 +561,84 @@ Against the previous test-only correction (`1c301b3...`):
 5. Report exact outputs. If the focused test still fails, inspect the test and actual exception carefully; do not weaken assertions or alter production behaviour merely to satisfy the mock.
 
 Keep the overall project goal ACTIVE. Preserve `main`, do not trigger GitHub Actions until the user confirms usage is available again, and do not use FileSystem MCP.
+
+## Latest session update — Windows lifecycle validation and commit-bound synchronization approvals (2026-12-30)
+
+### Verified project state before this handoff update
+
+- Repository: `harinandan31415-hub/Git-Branch-Manager`.
+- Implementation branch: `development`; `main` remains the read-only conversation archive.
+- Starting implementation/documentation HEAD for this slice: `230f36df1b679cfa945a7ade3f9a121eaebf7bad416abe85f263f8c3ae268698`.
+- `main` HEAD remains `46bf6a6229d3171943f8e913aea9b216ad2886558502ed16f5db823dfceb4586`.
+- The prior lifecycle path/mock correction is now validated by the user on Windows; details below.
+- GitHub Actions usage is still exhausted. Do not trigger or rerun workflows. FileSystem MCP remains prohibited and unused.
+
+### Windows validation completed for lifecycle review
+
+The user reran the corrected `development` checkout and reported:
+
+- `pytest -q tests/test_lifecycle_review.py`: **6 passed in 16.00s**.
+- `pytest -q`: **127 passed, 1 skipped, 9 subtests passed in 497.33s**.
+- `python -m compileall -q src tests`: completed successfully.
+- The only skipped test is `tests/test_registry.py:114`, because Windows denied directory-symlink creation with `WinError 1314`.
+- No test failures remain in that run. This validates the lifecycle review feature and the then-current full repository state at development HEAD `d3497d2...`; it does **not** validate the later commit-bound sync code below.
+
+The read-only lifecycle review feature is implemented and publicly exported. Its typed records preserve exact original worktree data and Git-provided reasons. It classifies prunable, missing, non-directory, detached and locked worktrees and separately lists local branches with no registered worktree. It performs no cleanup, pruning, deletion, unlock, fetch or checkout. The branch/worktree management milestone can now be treated as complete for its documented scope; cleanup remains review-only.
+
+### Safety audit finding and implementation
+
+An audit found that the earlier sync approval compared only the action (PUSH/FAST_FORWARD), branch and upstream names. A local branch or cached upstream could advance after preview while the planner still returned the same action. That could allow an operation to act on a commit different from the one actually shown for approval.
+
+The commit-bound approval contract is now implemented:
+
+1. `WorktreeStatus` captures the full local HEAD object ID and full cached upstream commit ID.
+2. Ahead/behind counts and fast-forward ancestry use those exact object IDs, so the status snapshot and approval token refer to the same commit pair.
+3. `SyncPlanItem` carries `head` and `upstream_head`. The full write approval is branch name + upstream name + local commit ID + upstream commit ID.
+4. `SyncCoordinator.execute()` requires exact branch/local/upstream commit expectations. It compares the pair before the explicit fetch and again after it; it refuses stale approvals even when the proposed action label remains PUSH or FAST_FORWARD.
+5. Push uses the approved local commit ID in a normal, non-force push. Fast-forward uses only the approved upstream commit ID after checking exact ancestry and retaining `--ff-only`.
+6. `BulkSyncCoordinator` requires both commit IDs for push/fast-forward selection, passes them to the sync coordinator, and stores them in the SQLite operation journal snapshot. The separate fetch-only API intentionally remains free of sync-only commit arguments and continues to support dirty worktrees without changing checked-out files.
+
+### Code and test commits on development
+
+- Status/plan commit-ID capture: `f2d2c1c756b7c09c49c03ab047f7b210f3466c213c65a9f85cb381fcb281745b`.
+- Sync execution commit-pair validation: `f03e1a7332834575164b77fca049d832c5778f9b11e4d6c3864c5564906e89db`; exact required branch/upstream tightening: `2ab88ec185266272ede805c5d522dfff51658964a700a361d306f5adc42a7770`.
+- Bulk journal/selection binding: `9257e7e9be149a6783b267ffd2604eae31a8651ec1167625ffae7c5c53ad411c`; dispatch correction `04860779a51cffb8ea002b710b6aa44a023d92e4a5ae862791d40b04ada2b98f` ensures commit-ID arguments are sent to sync execution only, not the separate fetch-only method.
+- Status preview test: `ee3111df2fbce9b20a3e03594f50b51728c532e972bcbf183bcb71e890e9753b`.
+- Stale local and upstream test coverage: `fd0cac5f413a460444f8d4cff4117e86c44cef2020126ebe9b12135309235411`.
+- Bulk propagation/journal tests: `1b0453cbdd2953c56fbbc6867ac8613c2ed33699b4109908ddade25e648b0d82` and `710be1bbcfd6524c098a58f99ad4492adac0afd1d4412313f39c3a48614f6501`.
+- Architecture documentation for the exact approval contract: `230f36df1b679cfa945a7ade3f9a121eaebf7bad416abe85f263f8c3ae268698`.
+- All commits use `[skip ci]` while Actions usage is exhausted.
+
+Regression tests cover:
+- Full local and cached upstream object IDs survive status collection into the plan.
+- A local HEAD change after approval is rejected before starting fetch; the newer local commit and cached tracking ref are preserved.
+- A remote branch rewind after approval is rejected after fetch even when the computed action still says PUSH.
+- Bulk sync passes both expected IDs and records both in the operation journal.
+- Fetch-only remains a distinct operation and must not receive `expected_head` or `expected_upstream_head`.
+
+### Validation status for the new slice
+
+- The code and test changes above have been committed and statically reviewed against the current source.
+- A Git command-shape smoke check confirmed the exact upstream-commit resolution, explicit single-ref fetch and remote-rewind test scenario. This is not a pytest result.
+- **The new commit-bound approval slice has not yet been run on Windows.** Do not report its tests or the full current suite as passing.
+- The latest verified branch HEAD and documentation commits should be rechecked live on the next resume. No Actions or FileSystem MCP activity occurred.
+
+### Next action
+
+1. In GitHub Desktop, select **Git Branch Manager**, confirm **development**, click **Fetch origin**, then **Pull origin**.
+2. Run the focused tests:
+   ```powershell
+   .\.venv\Scripts\python.exe -W error::ResourceWarning -m pytest -q tests/test_status.py tests/test_sync.py tests/test_bulk_sync.py
+   ```
+3. If they pass, run the full suite:
+   ```powershell
+   .\.venv\Scripts\python.exe -W error::ResourceWarning -m pytest -q
+   ```
+4. Run:
+   ```powershell
+   .\.venv\Scripts\python.exe -m compileall -q src tests
+   ```
+5. Report exact results, especially stale local HEAD rejection, changed/rewound upstream rejection with unchanged PUSH classification, and fetch-only/bulk journal behavior. Do not mark the commit-bound slice complete until these checks pass.
+
+Keep the overall goal ACTIVE. Preserve `main`, do not run hosted Actions until the user says usage is available again, and do not use FileSystem MCP.
+
