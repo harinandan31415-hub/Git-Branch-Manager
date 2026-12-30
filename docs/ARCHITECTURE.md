@@ -201,7 +201,7 @@ The inspection result should preserve both the complete advertised branch set an
 - A successful advertisement that no longer contains a cached branch creates a review record only. It must not delete the local branch, worktree, folder or cached remote-tracking ref.
 - A command failure creates an inspection error, not `NO_LONGER_ADVERTISED` records. Existing cached refs remain untouched.
 - A possible rename is a hypothesis, not proof. Emit it only for a unique one-to-one same-remote/same-tip pairing. Ambiguous matches remain separate new/disappeared records.
-- Keep remote state separate from local branch/worktree state. An advertised branch does not authorize automatic local branch creation or worktree creation.
+- Keep remote state separate from local branch/worktree state. A live advertised branch is not itself permission to create local state: creation must be a separate reviewed operation bound to an exact cached remote-tracking ref and object ID.
 
 ### Required tests and invariants
 
@@ -218,4 +218,48 @@ Use temporary repositories and local bare remotes so tests do not depend on a li
 9. Malformed, duplicate and out-of-scope output records rejected without returning partial results.
 10. Snapshot local refs, `HEAD`, index and working-tree files before and after inspection; assert they are unchanged. In particular, `refs/remotes/*` must not be modified.
 
-Do not begin reviewed remote-worktree creation or lifecycle cleanup until this read-only inspection has an independently tested result contract. Cleanup remains review-only and no automatic prune/delete API is permitted.
+Keep potentially destructive lifecycle cleanup separate from branch inspection and creation. Cleanup remains review-only; no automatic prune/delete API is permitted.
+
+  
+## Reviewed remote-tracking branch to local worktree creation
+
+This is a separate, user-reviewed write operation. It must not be triggered automatically merely because the remote inspector discovers a new branch.
+
+### Preview contract
+
+- The caller supplies the configured remote name, remote branch short name, desired local branch short name and explicit destination directory.
+- Resolve the configured remote name against the repository's configured remotes. Do not accept a caller-supplied remote URL.
+- Resolve exactly one cached remote-tracking ref of the form \`refs/remotes/<remote>/<branch>\` through the existing branch inventory. Capture the exact object ID in an immutable plan together with the repository identity, ref, remote/branch names, local branch name and absolute destination.
+- Preview is offline and read-only. It must not fetch, contact the remote, prune refs, create a branch or create directories. Freshness is the caller's responsibility: fetch explicitly before preview when current remote state matters.
+- Reject an unknown remote, an absent/ambiguous cached ref, malformed or invalid ref names, an invalid local branch name, an existing local branch, a missing destination parent, an existing destination (including a file or symlink), or a destination that overlaps an existing worktree.
+- A successful preview is an approval record, not a reservation. State can change before execution.
+
+### Execution and verification contract
+
+- Accept only a plan for the same repository. Revalidate the configured remote, exact remote-tracking ref and object ID, local-branch absence, and destination safety immediately before mutation.
+- Reject stale plans. If the cached ref's object ID differs from the planned object ID, require a new preview. Do not silently retarget the plan to the new ref tip.
+- Create the local branch/worktree from the immutable reviewed commit ID, not by resolving a mutable remote ref again at the moment of branch creation.
+- Configure the local branch's upstream to the exact selected remote-tracking ref.
+- Verify the resulting worktree registration, exact destination, local branch name, checked-out HEAD object ID and configured upstream before returning success.
+- If branch/worktree creation succeeds but upstream configuration or later verification fails, return a typed error carrying any discoverable partial branch/worktree state. Preserve it for inspection; do not delete the branch, worktree or path as rollback.
+- Use Git's ref/worktree locking and failure behaviour to reject concurrent collisions. Never use force, reset, clean, prune, stash or destructive cleanup in this workflow.
+- GitHub Desktop remains the user's primary interface. Present the full branch/destination plan for review before invoking execution in the eventual UI.
+
+### Required tests and invariants
+
+1. Preview is immutable and does not change HEAD, refs, worktree registration, index or files.
+2. Successful execution creates the local branch at the exact previewed object ID and checks it out at the exact requested destination.
+3. Successful execution sets and verifies the intended remote-tracking upstream.
+4. Unknown remotes, absent cached refs, malformed remote/local branch names and existing local branch names are rejected without mutation.
+5. Existing destination files/folders and destinations nested in or overlapping registered worktrees are preserved and rejected.
+6. If the cached ref advances after preview, execution rejects the stale plan before creating a branch or path.
+7. If another process occupies the destination after preview, execution rejects it and preserves its contents.
+8. If upstream configuration fails after Git creates the branch/worktree, the error reports the partial state and no automatic cleanup occurs.
+9. Execution does not fetch or prune; tests must inspect the GitRunner call list to prove this.
+
+### Current implementation and validation status
+
+- \`RemoteWorktreeCoordinator\` implements this contract in \`src/git_branch_manager/remote_worktrees.py\`; public types are exported from the package.
+- Source implementation commit: \`f54ceaa8f9eeb6fda16583fe760ab74614a774cda08b2b1ae837f4a7c83726bc\`; export commit: \`37805bb24141d790e0500f216893eb3a50225329d0836964af165874e2ab8b62\`; final focused test commit: \`d96b9d3c2ed1ae8c6146360a32cc8161c76e71af17b6d069d4750e0b53e72105\`.
+- Twelve new Git-backed tests pass in an isolated byte-verified snapshot. Combined remote-inspection and creation tests: **22 passed, 5 subtests passed**; isolated \`compileall\` passed.
+- This snapshot uses a minimal package import shim, not the complete package tree. Full-project imports, full suite and Windows validation for this new feature remain pending. The earlier 109-pass Windows run covered the read-only remote-inspection feature only.
