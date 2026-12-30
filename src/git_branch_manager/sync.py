@@ -244,6 +244,8 @@ class SyncCoordinator:
         """
         if not isinstance(expected_action, SyncAction) or expected_action not in {SyncAction.PUSH, SyncAction.FAST_FORWARD}:
             raise ValueError("Only an explicitly previewed push or fast-forward may be executed")
+        if not isinstance(expected_branch, str) or not expected_branch:
+            raise ValueError("A previewed local branch name is required")
         if not isinstance(expected_head, str) or not expected_head:
             raise ValueError("A previewed local HEAD commit ID is required")
         if expected_upstream_head is not None and (
@@ -274,9 +276,9 @@ class SyncCoordinator:
                     raise SyncSafetyError(
                         "The local HEAD commit changed since the preview; review a fresh preview before syncing."
                     )
-                if expected_upstream is not None and before.upstream != expected_upstream:
+                if before.upstream != expected_upstream:
                     raise SyncSafetyError(
-                        f"Previewed upstream '{expected_upstream}' changed to "
+                        f"Previewed upstream '{expected_upstream or 'none'}' changed to "
                         f"'{before.upstream or 'none'}'; rebuild the preview before retrying."
                     )
                 remote, remote_ref, upstream_ref = self._upstream_refs(manager.repository, worktree)
