@@ -175,7 +175,7 @@ Implemented on `development` at commit `4e0367e4e330284fa6d40d935ee8478adee762e7
 - GitHub Actions was not run because the user's hosted Actions usage is exhausted.
 
 
-The next remote-state feature is a separate, explicitly invoked, read-only inspection. It must not be folded into `inventory_branches()`, because the normal inventory is intentionally offline and uses cached refs only.
+Remote branch inspection is a separate, explicitly invoked, read-only operation. It must not be folded into `inventory_branches()`, because the normal inventory is intentionally offline and uses cached refs only.
 
 ### Query boundary
 

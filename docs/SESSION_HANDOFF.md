@@ -11,7 +11,6 @@
 - `main` is preserved; do not make implementation or context commits there.
 - Initial commit before project setup: `de8f3d7ec933a0af4fb5374bcee3f82fbef0e5141e64a2e1c84affe68a43a8c7`
 - Goal/context bootstrap checkpoint: `c1a8931dc429ca64482f99b958c8772a2107286e1ba63494f3e72e6617f02813` (documentation-only)
-- Latest development HEAD: `44d54b02fc274049d06be962dda61ca152a50643dccfd6da7b67d75886a9f81c` (documentation-only checkpoint; no source changed).
 - Latest code checkpoint: `4e0367e4e330284fa6d40d935ee8478adee762e7a755fcc675e486129ae57f37` (`feat: add read-only remote branch inspection [skip ci]`) on `development`; previous inventory checkpoint: `940bedfc095067986d0aadbc7c3a66b38946857c7ee45f52295758c47188dafa`. Preserve `main` as the archive branch.
 - Latest goal/handoff updates are documentation-only commits on `development` after the code checkpoint.
 - Previous code checkpoint: `6b4ad5d67108c7e1eac40fab09936db9c413d0fff13ec80fe4dba67cc005019f`
