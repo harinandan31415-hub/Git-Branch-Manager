@@ -749,3 +749,48 @@ Then, if focused tests pass:
 ```
 
 Keep the goal ACTIVE and Safe Bulk Operations unchecked. Preserve main, do not use FileSystem MCP, and do not trigger Actions while usage remains exhausted.
+
+
+## Superseding validation update — recovery registration identity (2026-12-30)
+
+### Live GitHub checkpoint
+
+- Repository: `harinandan31415-hub/Git-Branch-Manager`.
+- Implementation branch: `development`.
+- Verified live `development` HEAD: `b1547c40812338519e6894179cdc6b202f7c93d2ddfcc09cae5b62c5fc423c5f` — `fix: bind interrupted recovery to repository identity [skip ci]`.
+- The `development` branch is unprotected; no open pull requests were found.
+- Current `main` HEAD: `1ffa5fc8ba3ebe2c2308669d7f6d17d4760ba8c0027f5d6460687dd66fcf89b4`. This remains the read-only archive branch; it advanced through archive uploads, and no implementation/context changes were made to it in this session.
+- Re-enumerated `main/Our Chats on this project/`: transcripts `Git Branch Manager 0.md` through `Git Branch Manager 10.md` are present. Read the master index, original transcript 0 and new transcript 10. The master index's frontmatter/title is unrelated story-world metadata, so treat it only as a navigation aid; transcript 0 preserves the original product requirements and transcript 10 records the Windows validation supplied in this turn.
+- No push workflow runs or combined status checks were returned for `b1547c4`. Hosted CI is unverified, not passing. GitHub Actions usage remains exhausted; no workflow was triggered or rerun. FileSystem MCP remains prohibited and unused.
+
+### User-reported Windows validation at exact HEAD `b1547c4`
+
+The user ran the commands against the latest `development` checkout:
+
+- Focused: `pytest -q tests/test_bulk_sync.py` with `-W error::ResourceWarning` — **17 passed in 1.33s**.
+- Full suite with `-W error::ResourceWarning` — **134 passed, 1 skipped, 9 subtests passed in 538.99s (8:58)**.
+- `python -m compileall -q src tests` — completed successfully.
+- The only skip remains `tests/test_registry.py:114`, because Windows denied directory-symlink creation with `WinError 1314`.
+- This validates the recovery journal registration-identity guard introduced in `b1547c4), in addition to the previously validated commit-bound and repository-registration-bound sync approvals. The full suite result is user-reported Windows evidence; it is not a hosted Actions result.
+
+### Code review and next highest-value slice
+
+The current bulk engine already:
+- Builds one deterministic preview from registered repositories/worktrees.
+- Accepts explicit selected preview items for push/fast-forward and for fetch-only.
+- Binds execution to repository-registration identity, branch/upstream and (for sync) the exact previewed local/upstream commit IDs.
+- Persists per-item preview data and status in SQLite before the Git operation.
+- Isolates failures per worktree and supports cancellation between worktrees.
+
+The new `recover_interrupted()` safety check compares the journal's stored repository ID with the live registration before acquiring a branch lock. If the path resolves to a replacement registration, it deliberately leaves the old journal item untouched and does not acquire the replacement's lock. This is conservative and safe, but the current method returns only successfully recovered items; busy locks, identity mismatches and registration/lock inspection failures are silently omitted. A future UI therefore cannot explain why a running journal item remains unresolved.
+
+Next implementation slice: add a structured recovery report with explicit per-item outcomes/reasons for (1) marked interrupted, (2) lock busy and left running, (3) registration identity mismatch and left untouched, and (4) lookup/inspection failure and left unchanged. Preserve the existing invariants: no replay, no replacement lock acquisition, no mutation when identity or lock ownership cannot be established, and no marking an item safe to retry. Add tests for every outcome, then validate focused/full tests on a byte-verified checkout and Windows.
+
+After that, continue the wider Safe Bulk Operations milestone with explicit selected/all-branch orchestration and consistent per-repository/per-branch fetch, push, fast-forward, skip and failure reporting.
+
+### Session changes
+
+- Documentation-only updates were made to `docs/ACTIVE_GOAL.md` and `docs/SESSION_HANDOFF.md` on `development`.
+- No source code was changed in this session.
+- Keep the project goal ACTIVE and the Safe Bulk Operations criterion unchecked.
+- Preserve `main`; do not trigger Actions while usage is exhausted; do not use FileSystem MCP.
