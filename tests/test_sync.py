@@ -140,6 +140,96 @@ class SyncCoordinatorTests(unittest.TestCase):
         self.assertEqual(batch.operation, "bulk-fetch")
         self.assertEqual(batch.items[0].status.value, "succeeded")
 
+    def test_bulk_all_eligible_sync_pushes_and_fast_forwards_across_repositories(self) -> None:
+        from git_branch_manager.bulk import BulkItemDisposition, BulkSyncCoordinator
+
+        alpha_head = self.local_commit("alpha-local.txt", "alpha local\n")
+        beta = self.base / "Projects" / "Beta"
+        make_repo(beta)
+        beta_remote = self.base / "beta-remote.git"
+        git(self.base, "init", "--bare", str(beta_remote))
+        git(self.base, "--git-dir", str(beta_remote), "symbolic-ref", "HEAD", "refs/heads/main")
+        git(beta, "remote", "add", "origin", str(beta_remote))
+        git(beta, "push", "--set-upstream", "origin", "main")
+
+        beta_peer = self.base / "beta-peer"
+        git(self.base, "clone", str(beta_remote), str(beta_peer))
+        git(beta_peer, "config", "user.name", "Peer")
+        git(beta_peer, "config", "user.email", "peer@example.invalid")
+        (beta_peer / "remote.txt").write_text("beta remote\n", encoding="utf-8")
+        git(beta_peer, "add", "remote.txt")
+        git(beta_peer, "commit", "-m", "beta remote change")
+        beta_remote_head = git(beta_peer, "rev-parse", "HEAD")
+        git(beta_peer, "push", "origin", "main")
+        git(beta, "fetch", "origin")
+        self.registry.register(beta)
+
+        bulk = BulkSyncCoordinator(
+            self.registry, runner=self.runner, sync_coordinator=self.coordinator,
+        )
+        preview = bulk.preview()
+        self.assertEqual(
+            {item.action for item in preview.items},
+            {SyncAction.PUSH, SyncAction.FAST_FORWARD},
+        )
+
+        result = bulk.execute_all_eligible(preview)
+
+        self.assertEqual(result.attempted, 2)
+        self.assertEqual(result.succeeded, 2)
+        self.assertEqual(result.failed, 0)
+        self.assertEqual(
+            [item.disposition for item in result.item_results],
+            [BulkItemDisposition.SUCCEEDED, BulkItemDisposition.SUCCEEDED],
+        )
+        self.assertEqual(
+            git(self.base, "--git-dir", str(self.remote), "rev-parse", "refs/heads/main"),
+            alpha_head,
+        )
+        self.assertEqual(git(beta, "rev-parse", "HEAD"), beta_remote_head)
+        self.assertEqual((beta / "remote.txt").read_text(encoding="utf-8"), "beta remote\n")
+        batch = bulk.journal.get_batch(result.operation_id)
+        self.assertEqual(
+            [item.status.value for item in batch.items],
+            ["succeeded", "succeeded"],
+        )
+
+    def test_bulk_fetch_all_eligible_fetches_dirty_worktree_and_skips_missing_upstream(self) -> None:
+        from git_branch_manager.bulk import BulkItemDisposition, BulkSyncCoordinator
+
+        _, remote_head = self.peer_commit()
+        marker = self.repo / "uncommitted.txt"
+        marker.write_text("keep this work\n", encoding="utf-8")
+        original_head = git(self.repo, "rev-parse", "HEAD")
+
+        beta = self.base / "Projects" / "Beta"
+        make_repo(beta)
+        self.registry.register(beta)
+
+        bulk = BulkSyncCoordinator(
+            self.registry, runner=self.runner, sync_coordinator=self.coordinator,
+        )
+        preview = bulk.preview()
+        result = bulk.fetch_all_eligible(preview)
+
+        self.assertEqual(result.attempted, 1)
+        self.assertEqual(result.succeeded, 1)
+        self.assertEqual(result.skipped, 1)
+        self.assertEqual(
+            {item.disposition for item in result.item_results},
+            {BulkItemDisposition.SUCCEEDED, BulkItemDisposition.SKIPPED},
+        )
+        self.assertEqual(git(self.repo, "rev-parse", "HEAD"), original_head)
+        self.assertEqual(marker.read_text(encoding="utf-8"), "keep this work\n")
+        self.assertFalse((self.repo / "remote.txt").exists())
+        self.assertEqual(git(self.repo, "rev-parse", "refs/remotes/origin/main"), remote_head)
+        batch = bulk.journal.get_batch(result.operation_id)
+        self.assertEqual(len(batch.items), 2)
+        self.assertEqual(
+            {item.status.value for item in batch.items},
+            {"succeeded", "skipped"},
+        )
+
     def test_refresh_fetches_upstream_without_changing_worktree(self) -> None:
         self.peer_commit()
         head = git(self.repo, "rev-parse", "HEAD")
