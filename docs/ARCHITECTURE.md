@@ -71,16 +71,18 @@ The relay transport, hosting, secret rotation, retention, resource limits and fa
 
 ## Guarded single-worktree synchronization execution
 
-`SyncCoordinator` adds explicit, one-worktree operations on top of the status preview:
+`SyncCoordinator` adds explicit, one-worktree operations on top of the immutable status preview:
 
-- `refresh_upstream(path)` resolves the path to a registered worktree and fetches only its configured upstream branch into its remote-tracking ref. It does not change the checked-out branch, index or files; it is permitted on a dirty worktree, but not on detached, locked or prunable worktrees.
-- `execute(path, expected_action)` accepts only the typed `PUSH` or `FAST_FORWARD` action from a preview. It takes an in-process and cross-process lock keyed by the repository's common Git directory and branch.
-- While holding the lock it checks that the worktree is eligible and clean, refreshes the one upstream ref, rechecks the checked-out branch and upstream configuration, rebuilds the plan, and refuses execution if the action no longer matches the approved preview.
-- Push sends the exact inspected commit SHA using a normal, non-force push to the matching remote branch. A concurrent remote update is rejected by Git; differently named upstream branches require manual review.
-- Fast-forward verifies ancestry and then uses `git merge --ff-only`. It never creates a merge commit or resolves conflicts.
+- `refresh_upstream(path)` resolves the path to a registered worktree and fetches only its configured upstream branch into its remote-tracking ref. It does not change the checked-out branch, index or files; it is permitted on a dirty worktree, but not on detached, locked or prunable worktrees. It is a refresh operation, not an approved push/fast-forward, so it does not require the commit-pair token used by synchronization execution.
+- `RepositoryStatusService` records the worktree's full local HEAD object ID and resolves the cached upstream to one full commit object ID. Ahead/behind counts and fast-forward ancestry are computed from those exact IDs, not from moving symbolic names after the snapshot.
+- `SyncPlanItem` carries both `head` and `upstream_head` along with the branch and upstream names. For a push/fast-forward selection, all four identities are part of the approval. Missing commit IDs make the item ineligible for bulk synchronization.
+- `execute(path, expected_action, expected_branch, expected_upstream, expected_head, expected_upstream_head)` accepts only typed `PUSH` or `FAST_FORWARD` plus the exact identity tuple from the preview. It takes an in-process and cross-process lock keyed by the repository's common Git directory and branch.
+- Before fetching, execution verifies that the checked-out branch, configured upstream, local HEAD and cached upstream commit still match the preview. It then refreshes only that upstream ref under the lock and performs the same identity checks again. A changed commit ID is rejected even when the planner would still label the action `push` or `fast-forward`.
+- Push sends the exact previewed local commit SHA using a normal, non-force push to the matching remote branch. A concurrent remote update is left to Git's non-fast-forward rejection; differently named upstream branches require manual review.
+- Fast-forward verifies that the exact previewed local commit is an ancestor of the exact previewed upstream commit, then uses `git merge --ff-only` against that object ID. It never creates a merge commit or resolves conflicts.
 - No force-push, reset, clean, stash, checkout, automatic conflict resolution or branch/worktree deletion is used. Errors are returned as per-operation outcomes.
 
-This is a single-worktree execution primitive, not yet bulk synchronization. The caller/UI must still provide a fresh preview and explicit action. Bulk operation planning, multi-repository result aggregation, persistent operation journaling and restart recovery remain future design/implementation work. The OS lock protects concurrent instances of this coordinator; it cannot prevent a person or another Git client from modifying the same files, so Git's own final safety checks remain essential.
+This is a single-worktree execution primitive, not yet the complete synchronization product. The caller/UI must show a fresh preview and explicitly approve its exact branch/upstream/commit tuple. The internal lock protects concurrent instances of this coordinator; it cannot prevent a person or another Git client from modifying the same files, so the coordinator rechecks immediately before mutation and Git's final non-force/fast-forward checks remain essential.
 
 ## Open decisions / validation required
 
@@ -100,10 +102,11 @@ These choices must be verified with focused prototypes and tests before being ma
 
 - `BulkSyncCoordinator.preview()` collects one read-only status snapshot and delegates to the deterministic `SyncPlanner`. It does not fetch or mutate repositories.
 - Execution requires the caller to pass that preview and an explicit selection. Only `PUSH` and verified `FAST_FORWARD` preview actions are accepted; review, pause, in-sync and skip entries cannot be submitted.
-- Selected entries execute sequentially in preview order, regardless of UI selection order. Every entry is delegated to `SyncCoordinator.execute`, which also checks the previewed branch and upstream identity before refreshing and revalidating state under the per-repository/branch lock.
-- A failed result or unexpected per-item exception is isolated; later selected worktrees still run. Cooperative cancellation is checked between worktrees and never interrupts a running Git command.
+- Each selected push/fast-forward must include the exact `head` and `upstream_head` object IDs from its preview. The coordinator passes these with the branch and upstream names to `SyncCoordinator.execute`; selected item snapshots also persist both commit IDs in the SQLite operation journal for auditability.
+- The fetch-only path is separate: it may refresh selected configured upstream refs, including for dirty worktrees, but does not require commit-pair approval and never pushes or updates checked-out files.
+- Selected entries execute sequentially in preview order, regardless of UI selection order. A failed result or unexpected per-item exception is isolated; later selected worktrees still run. Cooperative cancellation is checked between worktrees and never interrupts a running Git command.
 - The result reports attempted outcomes, success/failure counts and items not started after cancellation. No implicit selection of all branches occurs.
-- Bulk orchestration is backed by a SQLite operation journal and has a separately selectable fetch-only path. Recovery never blindly replays an unfinished Git mutation: it waits for the matching branch lock to be released, then marks the item interrupted for manual review.
+- Recovery never blindly replays an unfinished Git mutation: it waits for the matching branch lock to be released, then marks the item interrupted for manual review.
 
 
 ## Branch and worktree lifecycle
@@ -265,6 +268,10 @@ This is a separate, user-reviewed write operation. It must not be triggered auto
 - The earlier isolated snapshot used a minimal package import shim, not the complete package tree; it was not full-project evidence. The later full-suite Windows run supersedes that validation gap for the current committed repository. The one skipped test is `tests/test_registry.py:114`, because the Windows account lacks permission to create a directory symlink (`WinError 1314`). No production source change was needed for the path-assertion correction.
 
 ## Read-only lifecycle review projection — implementation contract
+
+### Implementation status — 2026-12-30
+
+Implemented and publicly exported in `src/git_branch_manager/lifecycle_review.py`. The six focused Git-backed tests and the entire current repository test suite have passed on the user's Windows environment: lifecycle review **6 passed**, full suite **127 passed, 1 skipped, 9 subtests passed**, and `python -m compileall -q src tests` succeeded. The only skip is the existing directory-symlink permission limitation (`WinError 1314`). The projection is strictly read-only; cleanup, pruning and deletion APIs remain absent.
 
 The lifecycle review is a separate, non-mutating projection over one completed `BranchInventory` snapshot. It must not duplicate branch/worktree discovery or invoke remote inspection. Its purpose is to make unusual worktree states and unattached local branches understandable without implying that cleanup is approved.
 
