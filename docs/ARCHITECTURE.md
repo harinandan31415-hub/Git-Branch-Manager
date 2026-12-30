@@ -412,3 +412,15 @@ A successful `RemoteBranchInspector.inspect(remote_name)` result may be projecte
 - Spy on the Git boundary and compare refs, HEADs, index entries, worktree registrations and relevant files before/after. Prove default diagnostics performs no fetch, push, pull, prune or `ls-remote`, and uses one branch/worktree inventory snapshot per repository.
 - Test optional live remote findings separately, including a failed inspection versus a successful empty advertisement. Do not include live inspection in the default collection path.
 - Run focused diagnostics/status/lifecycle tests, the full suite, compile checks and the relevant Windows validation before marking this milestone complete. CI results must be tied to the exact tested source SHA. Until then, keep this milestone unchecked and the overall goal ACTIVE.
+
+
+### Implementation status — completed and hosted-validated — 2026-12-30
+
+- Public implementation: `src/git_branch_manager/diagnostics.py`, exported by the package as `RepositoryDiagnosticsService`, `RepositoryDiagnosticReport`, `RepositoryDiagnostic`, `DiagnosticCode`, `DiagnosticSeverity` and `RepositoryHealth`.
+- `RepositoryStatusService.collect()` captures and retains one `BranchInventory` per registered repository. The status and lifecycle projections reuse that inventory. Branch metadata preserves configured remote, merge ref and expected tracking ref; the public `UpstreamAvailability` enum distinguishes not-configured, available, remote-missing, tracking-ref-missing, tracking-ref-unmapped, resolution-error and not-applicable states.
+- Status observations retain exact local/upstream object IDs, dirty state, ahead/behind counts and verified fast-forward ancestry. Guarded sync refresh/revalidation uses the inventory-aware worktree inspector so the metadata enhancement preserves sync behavior.
+- Diagnostic reports merge status, lifecycle and caller-supplied completed remote-inspection results. Standard collection remains local/offline; it does not fetch, query live remotes, push, pull, prune or mutate any Git or filesystem state.
+- Actual unresolved conflicts are recognized from Git's unmerged porcelain/index status pairs and emitted as `WORKTREE_CONFLICTED` with ERROR severity. Diverged history alone remains `DIVERGED_HISTORY` and is not misclassified as a conflict. The regression test uses a real disposable-repository merge conflict and verifies that diagnostics leaves HEAD, refs, index entries and worktree status untouched.
+- Hosted validation passed on Tests run #31 (run ID `52762122640`), exact code/test/workflow head `cdd5eb4ef006223e8f420c1e1bfd099fa284c0c30d9df5ae2fb52cf53181df56`: all six Ubuntu/Windows and Python 3.11/3.12/3.13 jobs succeeded. Every job ran **161 tests** and `python -m compileall -q src tests` successfully. The workflow permanently includes the compile step and configures Git SHA-256 object format before checkout.
+- The diagnostics milestone is complete. The overall product goal remains active; configurable synchronization modes, local/remote event delivery, desktop UX, Windows integration and release readiness remain unimplemented.
+

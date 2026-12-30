@@ -40,6 +40,7 @@ Keep these responsibilities independent and testable:
 - **Repository registry:** Explicit registration/discovery of repositories under the configured root, with duplicate detection and safe handling of pre-existing folders.
 - **Worktree manager:** Branch/worktree discovery, creation, status and reviewable orphan detection.
 - **Sync engine:** Preview, fetch, fast-forward, push, divergence/conflict detection and per-branch operation results.
+- **Unified repository diagnostics:** Combine status and lifecycle findings using one cached branch/worktree inventory snapshot; expose typed upstream availability, stable diagnostic codes, severity and aggregate health. Standard diagnostics are offline/read-only; live remote findings require a separately completed explicit remote inspection. An actual unmerged index is distinct from divergent commit history.
 - **Local event monitor:** Filesystem notifications, Git commit hooks/events, debouncing, distinct-file batching and excluded paths.
 - **Remote event service:** Authenticated GitHub webhook intake/relay, persistent queue, deduplication, retry and outbound delivery to the local app.
 - **Safety/conflict coordinator:** Locks, preconditions, operation journal, recovery and human-readable reasons for pausing.

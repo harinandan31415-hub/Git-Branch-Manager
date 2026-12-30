@@ -1100,3 +1100,47 @@ Implement the documented diagnostics slice on `development`: reuse a single inve
 - Current branch before this authorization update: `development`, HEAD `cb924054b97f1776166635106fda8d0385855cd80b6799b4a9520c3b3f00f016`. Continue only on `development`; `main` remains the read-only conversation archive.
 - Next implementation: unified typed diagnostics. The design is in `docs/ARCHITECTURE.md`; preserve a single inventory snapshot per repository, typed upstream availability states, no implicit fetch/`ls-remote`, deterministic severity/health aggregation, and explicit-only live remote findings.
 - FileSystem MCP remains unavailable/prohibited by the project's existing instructions unless its readiness is explicitly established. This does not limit GitHub Actions or GitHub connector usage.
+
+
+## Resume checkpoint — unified repository diagnostics complete — 2026-12-30
+
+### Verified repository state
+- Repository: `harinandan31415-hub/Git-Branch-Manager`.
+- Implementation branch: `development`; validated code HEAD: `cdd5eb4ef006223e8f420c1e1bfd099fa284c0c30d9df5ae2fb52cf53181df56`.
+- `main` remains the read-only conversation archive at `525494933a50959d042d07e9bd54c1aa99745864ad48b181ee48285b0d473aa4`; it was not modified.
+- No open pull requests. Validation branches/PRs were not changed by this work.
+- The standard context and archive files were re-read at resume; the main archive folder contains transcripts 0–13.
+
+### Implementation delivered
+- Added `UpstreamAvailability` and retained typed branch tracking metadata from the local Git configuration and fetch refspecs. Status distinguishes no upstream configured, configured remote missing, missing cached tracking ref, unmapped fetch refspec and genuine upstream-resolution errors.
+- `RepositoryStatusService.collect()` now obtains and retains one `BranchInventory` per registered repository. It composes worktree status from that snapshot. The inventory also supplies the lifecycle review, avoiding a duplicate branch/worktree discovery pass.
+- Added `RepositoryStatusService.inspect_worktree(manager, worktree)` for explicit guarded-sync reinspection with full tracking context; updated `SyncCoordinator` call sites to use it, preserving earlier guarded sync/preview behavior.
+- Added and exported `RepositoryDiagnosticsService`, `RepositoryDiagnosticReport`, `RepositoryDiagnostic`, `DiagnosticCode`, `DiagnosticSeverity` and `RepositoryHealth`. Reports combine status, lifecycle and optional caller-supplied completed remote inspection results; they do not initiate remote inspection.
+- Diagnostic findings cover repository/worktree errors and lifecycle states; dirty state; upstream configuration and availability; local-ahead, safe-upstream-ahead, unsafe-behind and diverged histories; unattached branches; and explicit remote new/updated/disappeared/possible-rename results.
+- Added a distinct `WORKTREE_CONFLICTED` ERROR when Git's porcelain status contains an unmerged index state (`DD`, `AU`, `UD`, `UA`, `DU`, `AA`, `UU`). A pure ahead/behind divergence remains a separate warning. Diagnostics never initiate or resolve a merge.
+- Default diagnostics are offline/read-only: no fetch, push, pull, prune, `ls-remote`, branch/worktree mutation or filesystem writes. Actual existing conflict state is preserved and included in the report.
+
+### Validation evidence
+- Authoritative workflow: Tests run **#31**, run ID `52762122640`, event `push`, exact head `cdd5eb4ef006223e8f420c1e1bfd099fa284c0c30d9df5ae2fb52cf53181df56`.
+- Overall run conclusion: **success**.
+- All six jobs passed:
+  - Ubuntu / Python 3.11 — 161 tests; compileall passed.
+  - Ubuntu / Python 3.12 — 161 tests; compileall passed.
+  - Ubuntu / Python 3.13 — 161 tests; compileall passed.
+  - Windows / Python 3.11 — 161 tests; compileall passed.
+  - Windows / Python 3.12 — 161 tests; compileall passed.
+  - Windows / Python 3.13 — 161 tests; compileall passed.
+- The conflict regression test creates a real conflicting merge in a disposable repository, checks for both divergence and actual unmerged-index diagnostics, and snapshots HEAD, refs, unmerged index entries and status before/after diagnostics. All test steps passed.
+- Earlier hosted run #29 validated the Windows 8.3/long-path assertion correction on the 160-test suite. Final run #31 includes that correction plus the conflict-specific test and compileall step.
+- Windows path handling preserves Git's reported worktree path; tests compare equivalent filesystem identity/canonical parents rather than rewriting the diagnostic path.
+
+### GitHub Actions authorization and workflow
+- Standing user authorization to use GitHub Actions for this project, including hosted Windows/Linux validation, is recorded in `AI_CONTEXT.md` and `docs/ACTIVE_GOAL.md`. No per-run confirmation is required.
+- `.github/workflows/tests.yml` now runs SHA-256 object-format initialization before checkout, package installation, `python -m compileall -q src tests`, and the full `python -m unittest discover -v` suite.
+- Results must continue to be tied to exact run IDs, head SHAs and job conclusions. An empty run list is not validation evidence.
+
+### Overall goal and next action
+- The **Useful status and diagnostics** Definition of Done item is now complete.
+- The overall Git Branch Manager goal remains **ACTIVE**. Configurable synchronization modes, event-driven local detection, event-driven remote delivery, remaining conflict/concurrency recovery, desktop experience, Windows integration and release readiness are still open.
+- Next action: advance the architecture/implementation design for configurable per-branch synchronization modes and local event batching. Keep filesystem watchers event-driven (not recursive polling), batch distinct changed files with configurable quiet/debounce periods and exclusions, suppress self-generated events, and design bounded overflow/restart recovery. Preserve manual and push-after-manual-commit modes; do not automatically commit every raw filesystem notification.
+
