@@ -2,7 +2,7 @@
 
 ## Session date
 
-2026-12-29
+2026-12-30
 
 ## Repository and branch
 
@@ -197,3 +197,52 @@ Read `AI_CONTEXT.md`, `docs/ACTIVE_GOAL.md` and this file. Verify live branch/HE
 - No full suite, compileall, wheel build or Windows validation was run. The local filesystem bridge was unavailable. Do not describe the focused harness as full validation.
 - No Actions run was triggered. Main remains unchanged. No open PRs or HEAD CI statuses/runs were found at the live check for the code commit.
 - Next: exact-checkout/full-suite validation when local access is restored; then implement separate read-only remote advertised-head comparison. Keep rename guesses, deletion, pruning and cleanup review-only.
+
+
+## Resume checkpoint — 2026-12-30 (archive continuity and tool restrictions)
+
+### Live GitHub state before this handoff update
+
+- Repository: `harinandan31415-hub/Git-Branch-Manager` (private).
+- Active implementation/context branch: `development`.
+- `development` HEAD before this documentation update: `b6d6bc7aa905c34d06a311fad3066c44ebfaad8bf16196221bf9c14385a73efe` (documentation-only Branch Inventory v1 checkpoint).
+- Latest code commit remains `940bedfc095067986d0aadbc7c3a66b38946857c7ee45f52295758c47188dafa` (read-only Branch Inventory v1).
+- This session added two documentation-only commits on `development`: `0a199b9186dd6aa0eca00bc1674da871f4e0a6a52fa15be7f7786eefa0569b47` (AI context continuity/tool policy) and `fbc218e57e24af386c6fbb5920a634932d61b8ba4f51e3e03244a0849510e528` (active goal continuity/tool policy). This handoff update is another documentation-only commit.
+- `main` HEAD at the live check: `b0604a4fbac142f615b6e4b372d683ddd35a22d4e524636ffbb7c5c50e369d08`. It contains the conversation archive folder; do not modify or merge it.
+- No open pull requests were found. For the pre-update `development` HEAD, combined status checks and push-event workflow runs were empty. No workflow was triggered during this session; these empty results are not passing CI evidence.
+
+### Mandatory archive review completed
+
+The tree `main/Our Chats on this project/` was enumerated and every current session transcript was fetched and read:
+
+- `Git Branch Manager 0.md`
+- `Git Branch Manager 1.md`
+- `Git Branch Manager 2.md`
+- `Git Branch Manager 3.md`
+- `Git Branch Manager 4.md`
+- `Git Branch Manager 5.md`
+
+The folder also contains `00_ALL_PROMPTS_MASTER_INDEX.md`, but its heading and metadata identify it as a generic `MY STORY WORLD` index, not a reliable Git Branch Manager project index. Use the six actual project transcripts as the historical source and do not treat that unrelated index text as requirements.
+
+The archive confirms the durable product decisions: Python is the application/core language; PowerShell is limited to Windows bootstrap/integration; GitHub Desktop remains the user's primary Git interface; Git worktrees are preferred over redundant clones; synchronization must be safe and event-driven, without continuous recursive scanning or GitHub polling; local changes and remote events need reliable batching/queueing; conflicts, divergent histories and cleanup remain human-review operations. The more specific assistant proposals in archived turns are not requirements unless the user accepted them or they were carried into the current project documents/code.
+
+### Tool availability — authoritative current restriction
+
+- The user confirms GitHub Actions usage is exhausted. Do not trigger, rerun or queue hosted workflows until the user explicitly confirms the allowance is restored. Keep workflow configuration intact and use `[skip ci]` on commits while restricted.
+- The user clarifies FileSystem MCP is a custom MCP under development and is not ready to use. **Do not invoke it or rely on it** for repository/file access, local editing, checkout verification or test execution.
+- Continue using connected GitHub capabilities for repository inspection and permitted updates. Use a separate supported execution route for exact local tests/builds. If none is available, keep validation explicitly unverified and avoid code commits that cannot be meaningfully tested.
+
+### Current implementation and validation state
+
+- Branch Inventory v1 is committed. `WorktreeManager.inventory_branches()` reports local and cached remote refs, upstream metadata, exact checked-out worktree paths, unattached local branches, symbolic remote HEAD metadata and worktree state without fetching, contacting remotes or mutating refs/worktrees.
+- Four focused Git-backed scenarios passed in an isolated Linux harness, and the changed implementation/export/test blobs were SHA-256 verified against GitHub. This was not the full project suite.
+- The previous 96-test reconstructed Linux run was not proven byte-identical to the live tree and is supplementary diagnostic evidence only.
+- Full exact-checkout suite, `compileall`, package build and Windows end-to-end validation remain outstanding. No tests were run in this documentation-only session.
+
+### Next action
+
+Find a supported exact-checkout execution route that does not use FileSystem MCP. Confirm the checkout is clean and matches the live `development` SHA, then run the complete unit/integration suite, `compileall` and package build. Fix failures and record exact evidence before moving on. Do not use GitHub Actions while usage is exhausted. Once this foundation is validated, implement separate read-only remote advertised-head inspection, with offline/authentication/error and ref-immutability tests; do not fetch/prune implicitly, retarget branches automatically or delete user data.
+
+### Resume instruction
+
+On every future resume, re-enumerate `main/Our Chats on this project/` and read all per-session `Git Branch Manager N.md` transcripts, including any newly uploaded files. Then read `AI_CONTEXT.md`, `docs/ACTIVE_GOAL.md` and this handoff; verify live `development` HEAD, `main` archive HEAD, PRs and read-only CI state. Never call FileSystem MCP or trigger Actions while the restrictions above remain active. Keep all project changes on `development`.
