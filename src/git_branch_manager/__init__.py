@@ -45,6 +45,14 @@ from .journal import (
     OperationJournal, OperationJournalEntry, OperationJournalError,
 )
 
+
+from .remote_worktrees import (
+    RemoteWorktreeCoordinator,
+    RemoteWorktreeCreationError,
+    RemoteWorktreeCreationResult,
+    RemoteWorktreePlan,
+)
+
 __all__ = [
     "GitCommandError",
     "GitError",
@@ -67,6 +75,10 @@ __all__ = [
     "RemoteBranchInspectionError",
     "RemoteBranchInspector",
     "RemoteBranchRenameHint",
+    "RemoteWorktreeCoordinator",
+    "RemoteWorktreeCreationError",
+    "RemoteWorktreeCreationResult",
+    "RemoteWorktreePlan",
     "DiscoveredRepository",
     "DiscoveryIssue",
     "DiscoveryResult",
