@@ -264,3 +264,5 @@ On every future resume, re-enumerate `main/Our Chats on this project/`, read `00
 ### Next action
 
 Obtain a supported exact checkout or byte-verified source snapshot without FileSystem MCP. Run the complete unit/integration suite, `compileall` and package build, with results tied to the exact source SHA. Keep Actions disabled while usage is exhausted. Only after validation, implement the documented read-only remote advertised-head inspection and its local bare-remote tests. Do not infer branch deletion from transport/authentication failures and do not mutate refs during inspection.
+
+- Follow-up documentation correction: moved the archive-policy decision note into the `Change History` section of `docs/ACTIVE_GOAL.md` in commit `769cd35d4cf27c161ac71921da42c680ef79ef93c3a01dd8c7d8905e5f22674d`; the active Next Action section now contains only the next action.
