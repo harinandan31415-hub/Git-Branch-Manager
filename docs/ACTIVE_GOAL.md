@@ -15,7 +15,7 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 - [x] **Read-only status and sync preview:** Enumerate registered worktrees; report dirty state, upstream and local ahead/behind counts; verify fast-forward ancestry; and create a deterministic non-mutating preview. The service uses cached refs only and does not fetch, push, pull or edit worktree state.
 - [x] **Single-worktree guarded sync execution:** Explicitly refresh one configured upstream, revalidate the approved action under a cross-process branch lock, push the reviewed commit normally or fast-forward with `--ff-only`, and refuse unsafe/stale states. This does not complete bulk synchronization.
 - [x] **Branch/worktree management:** Discover local and cached remote branches; report full refs, commit IDs, upstreams and exact worktree paths; separately inspect advertised remote heads; surface new/updated/no-longer-advertised branches and cautious possible-rename hints; preview and create a worktree from an exact cached remote-tracking object ID; and report prunable, missing, non-directory, detached, locked and unattached-branch states for review. No automatic cleanup/delete/prune behavior exists. Windows validation on 2026-12-30: lifecycle-review tests **6 passed in 16.00s**; full suite **127 passed, 1 skipped, 9 subtests passed in 497.33s**; `python -m compileall -q src tests` succeeded. The sole skip is `tests/test_registry.py:114`, where Windows denied directory-symlink creation with `WinError 1314`.
-- [ ] **Safe bulk operations:** Provide previewable fetch, status, safe update and push operations across selected/all repositories and branches, with per-branch results. The first selected push/fast-forward + fetch-only + journal/recovery slice is implemented. Its commit-bound approval contract records local HEAD and cached upstream commit IDs in each preview, revalidates both before and after fetch, and journals them for audit. The user validated this contract on Windows at `development` HEAD `151b1e2` (2026-12-30): focused status/sync/bulk tests **50 passed in 119.19s**; full suite **130 passed, 1 skipped, 9 subtests passed in 258.55s**; `compileall -q src tests` succeeded. The only skip is the existing directory-symlink privilege limitation (`WinError 1314`). A further guard now binds bulk fetch/push/fast-forward execution to the stable repository-registration ID in the preview; regression tests cover unregister/re-register between preview and execution. This latest guard still requires Windows validation. Never force-push, silently overwrite uncommitted work or overwrite remote commits.
+- [ ] **Safe bulk operations:** Provide previewable fetch, status, safe update and push operations across selected/all repositories and branches, with per-branch results. The selected push/fast-forward + fetch-only + journal/recovery slice is implemented. Commit-bound approvals bind local HEAD and cached upstream commit IDs; repository-registration approvals bind the stable registration ID through bulk fetch/write execution. The user validated both approval guards on Windows at `development` HEAD `8f6fd95` (2026-12-30): focused sync/bulk tests **40 passed in 101.13s**; full suite **133 passed, 1 skipped, 9 subtests passed in 269.31s**; `compileall -q src tests` succeeded. The only skip is the existing directory-symlink privilege limitation (`WinError 1314`). A further recovery guard now refuses to interpret an interrupted journal item against a different registration ID and leaves it untouched for review; this addition is awaiting tests. Broader all-branch orchestration, richer per-branch status/reporting and completed recovery workflows remain outstanding. Never force-push, silently overwrite uncommitted work or overwrite remote commits.
 - [ ] **Useful status and diagnostics:** Report dirty/clean state, ahead/behind counts, divergence, conflicts, stale/orphaned worktrees, missing remotes and actionable error reasons.
 - [ ] **Configurable synchronization modes:** Support manual mode, push-after-manual-commit mode and full-auto mode. Full-auto must batch distinct changed files using configurable quiet/debounce periods and thresholds before creating a commit and pushing; it must not commit each raw filesystem notification independently.
 - [ ] **Event-driven local detection:** Use filesystem notifications and Git commit events/hooks. Normal operation must not continuously or recursively scan all project files. Exclusions, duplicate-event handling, self-event suppression and watcher-overflow recovery must be tested.
@@ -101,20 +101,17 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 
 ## Next Action
 
-Validate the repository-registration identity guard on Windows:
+Validate the recovery registration-identity guard on Windows:
 
-1. In GitHub Desktop, select **Git Branch Manager**, confirm **development**, click **Fetch origin**, then **Pull origin**. Ensure the new implementation and tests are present.
-2. Run the focused synchronization and bulk tests:
+1. In GitHub Desktop, select **Git Branch Manager**, confirm **development**, click **Fetch origin**, then **Pull origin**.
+2. Run the focused bulk tests:
    ```powershell
-   .\.venv\Scripts\python.exe -W error::ResourceWarning -m pytest -q tests/test_sync.py tests/test_bulk_sync.py
+   .\.venv\Scripts\python.exe -W error::ResourceWarning -m pytest -q tests/test_bulk_sync.py
    ```
-3. If those pass, run the full suite:
+3. If they pass, run the full suite and compilation:
    ```powershell
    .\.venv\Scripts\python.exe -W error::ResourceWarning -m pytest -q
-   ```
-4. Run compilation:
-   ```powershell
    .\.venv\Scripts\python.exe -m compileall -q src tests
    ```
-5. Confirm that unregistering and re-registering the same Git worktree between preview and execution rejects both bulk sync and fetch before the start callback or Git fetch, and that ordinary dirty-worktree fetch-only remains safe. Report exact results and the skip reason.
-6. Keep the overall goal ACTIVE and the Safe Bulk Operations criterion unchecked until the broader selected/all-branch slice is complete. Do not trigger GitHub Actions while usage is exhausted.
+4. Confirm recovery marks an abandoned item interrupted only when its stored repository ID matches the currently resolved registration. If the same path resolves to a replacement registration, recovery must leave the old item RUNNING for review and must not acquire the replacement's branch lock.
+5. Keep the overall goal ACTIVE and the Safe Bulk Operations criterion unchecked. Do not trigger hosted GitHub Actions while usage is exhausted.

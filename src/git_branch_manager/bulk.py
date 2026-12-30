@@ -110,6 +110,10 @@ class BulkSyncCoordinator:
                 record, _manager, _worktree = self.sync_coordinator._resolve_registered_worktree(
                     item.worktree_path
                 )
+                if record.id != item.repository_id:
+                    # The path may now resolve to a replacement registration.
+                    # Do not take its lock or rewrite the old journal item.
+                    continue
                 with self.sync_coordinator._lock(record, item.branch):
                     recovered.append(self.journal.mark_interrupted(
                         item.id,

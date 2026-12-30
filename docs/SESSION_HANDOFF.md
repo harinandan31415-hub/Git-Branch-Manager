@@ -687,7 +687,7 @@ Files changed in this slice:
 ### Validation gate and next action
 
 - The code and regression tests are being committed on `development` in this session.
-- **The repository-registration identity guard has not yet been run locally or on Windows.** No hosted Actions workflow was triggered. Do not claim the new slice passes until the user's checkout runs it.
+- **The repository-registration identity guard was subsequently validated by the user on Windows at 8f6fd95; see the later validation update below.** No hosted Actions workflow was triggered. Do not claim the new slice passes until the user's checkout runs it.
 - In GitHub Desktop, fetch and pull the updated `development` branch, then run:
 
   ```powershell
@@ -704,3 +704,48 @@ Files changed in this slice:
 - Verify that a stale repository ID after unregister/re-register is rejected before fetch/push for both bulk sync and fetch-only; confirm correct-ID fetch-only still preserves dirty files; report the exact counts and skip reason.
 - Keep `docs/ACTIVE_GOAL.md` ACTIVE and leave the overall Safe Bulk Operations criterion unchecked. The next larger work remains full previewable selected/all-branch fetch, status, safe update and push reporting, followed by event-driven local and remote monitoring.
 - Never modify `main`; do not use FileSystem MCP; do not trigger GitHub Actions while usage is exhausted.
+
+
+## Superseding validation update — repository-registration approval guard (2026-12-30)
+
+The user ran validation against the exact development HEAD 8f6fd952d271d01d07b77e825519c3455af0819dc0f9e5633b4b377fced49692:
+
+- Focused command: pytest -q tests/test_sync.py tests/test_bulk_sync.py — **40 passed in 101.13s**.
+- Full command: pytest -q — **133 passed, 1 skipped, 9 subtests passed in 269.31s**.
+- python -m compileall -q src tests: succeeded.
+- The one skip remains tests/test_registry.py:114 because Windows denied directory-symlink creation with WinError 1314.
+
+This validates the repository-registration ID approval guard in sync.py and bulk.py, the unregister/re-register regressions for sync and fetch, and the missing-ID selection test. It supersedes the pending status recorded in the preceding session update. It does not validate the recovery change below.
+
+## Latest session update — recovery journal registration identity (2026-12-30)
+
+### Safety finding
+
+The operation journal stores the stable repository-registration ID for each selected item. Normal execution now compares this ID with the live registry before fetch or push. However, interrupted-operation recovery previously resolved a journal worktree path and acquired the lock for whichever current registration happened to own that path, without comparing the resolved registration ID to the ID stored in the journal item.
+
+That could cause recovery to interpret an old entry against a replacement registration and acquire the replacement's lock.
+
+### Change prepared on development
+
+- BulkSyncCoordinator.recover_interrupted() now compares record.id with item.repository_id before taking the branch lock. On mismatch, it leaves the journal item unchanged and continues; no attempt is made to relabel or replay the old operation.
+- The bulk-sync test fake now models resolved registration IDs and tracks lock acquisition.
+- A regression test creates a running journal entry, makes the same path resolve to a different registration ID, then asserts recovery leaves the entry RUNNING and acquires no lock.
+- Existing recovery cases still cover successful interrupted marking and the busy-lock path.
+- The user-reported validation at starting HEAD 8f6fd95 remains valid for the prior repository-approval guard; this recovery change is newer and is **not yet tested**.
+
+### Next validation
+
+After pulling the latest development commit in GitHub Desktop, run:
+
+```powershell
+.\.venv\Scripts\python.exe -W error::ResourceWarning -m pytest -q tests/test_bulk_sync.py
+```
+
+Then, if focused tests pass:
+
+```powershell
+.\.venv\Scripts\python.exe -W error::ResourceWarning -m pytest -q
+.\.venv\Scripts\python.exe -m compileall -q src tests
+```
+
+Keep the goal ACTIVE and Safe Bulk Operations unchecked. Preserve main, do not use FileSystem MCP, and do not trigger Actions while usage remains exhausted.
