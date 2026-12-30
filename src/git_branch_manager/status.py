@@ -38,6 +38,8 @@ class WorktreeStatus:
     behind: int | None
     fast_forward_safe: bool | None = None
     error: str | None = None
+    head: str | None = None
+    upstream_head: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,6 +65,8 @@ class SyncPlanItem:
     behind: int | None
     action: SyncAction
     reason: str
+    head: str | None = None
+    upstream_head: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,8 +107,9 @@ class RepositoryStatusService:
         return tuple(reports)
 
     def _inspect_worktree(self, worktree: WorktreeInfo) -> WorktreeStatus:
+        head = worktree.head
         if worktree.bare:
-            return WorktreeStatus(worktree, None, None, None, None)
+            return WorktreeStatus(worktree, None, None, None, None, head=head)
 
         try:
             status_result = self.runner.run(
@@ -113,18 +118,19 @@ class RepositoryStatusService:
                 check=False,
             )
         except (GitError, OSError) as exc:
-            return WorktreeStatus(worktree, None, None, None, None, error=str(exc))
+            return WorktreeStatus(worktree, None, None, None, None, error=str(exc), head=head)
 
         if status_result.returncode != 0:
             return WorktreeStatus(
                 worktree, None, None, None, None,
                 error=_git_diagnostic(status_result.stderr, status_result.stdout, status_result.returncode),
+                head=head,
             )
         dirty = bool(status_result.stdout)
 
         # Detached HEAD has no branch-specific upstream to compare.
         if worktree.detached or worktree.branch is None:
-            return WorktreeStatus(worktree, dirty, None, None, None)
+            return WorktreeStatus(worktree, dirty, None, None, None, head=head)
 
         try:
             upstream_result = self.runner.run(
@@ -133,34 +139,72 @@ class RepositoryStatusService:
                 check=False,
             )
         except (GitError, OSError) as exc:
-            return WorktreeStatus(worktree, dirty, None, None, None, error=str(exc))
+            return WorktreeStatus(worktree, dirty, None, None, None, error=str(exc), head=head)
 
         if upstream_result.returncode != 0:
             # No configured/available upstream is a normal state, not a scan failure.
-            return WorktreeStatus(worktree, dirty, None, None, None)
+            return WorktreeStatus(worktree, dirty, None, None, None, head=head)
         upstream = upstream_result.stdout.strip() or None
         if upstream is None:
-            return WorktreeStatus(worktree, dirty, None, None, None)
+            return WorktreeStatus(worktree, dirty, None, None, None, head=head)
+
+        if not _is_object_id(head):
+            return WorktreeStatus(
+                worktree, dirty, upstream, None, None,
+                error="Git did not report a full commit ID for the worktree HEAD.",
+                head=head,
+            )
 
         try:
-            counts_result = self.runner.run(
-                ["rev-list", "--left-right", "--count", "HEAD...@{upstream}"],
+            upstream_head_result = self.runner.run(
+                ["rev-parse", "--verify", "--quiet", "--end-of-options", "@{upstream}^{commit}"],
                 cwd=worktree.path,
                 check=False,
             )
         except (GitError, OSError) as exc:
-            return WorktreeStatus(worktree, dirty, upstream, None, None, error=str(exc))
+            return WorktreeStatus(
+                worktree, dirty, upstream, None, None, error=str(exc), head=head,
+            )
+
+        upstream_head = upstream_head_result.stdout.strip()
+        if upstream_head_result.returncode != 0 or not _is_object_id(upstream_head):
+            detail = _git_diagnostic(
+                upstream_head_result.stderr,
+                upstream_head_result.stdout,
+                upstream_head_result.returncode,
+            )
+            return WorktreeStatus(
+                worktree, dirty, upstream, None, None,
+                error=f"Could not resolve the cached upstream commit: {detail}",
+                head=head,
+            )
+
+        # Compare immutable object IDs so ahead/behind counts and the approval
+        # token refer to exactly the same local and cached-remote snapshot.
+        try:
+            counts_result = self.runner.run(
+                ["rev-list", "--left-right", "--count", f"{head}...{upstream_head}"],
+                cwd=worktree.path,
+                check=False,
+            )
+        except (GitError, OSError) as exc:
+            return WorktreeStatus(
+                worktree, dirty, upstream, None, None, error=str(exc),
+                head=head, upstream_head=upstream_head,
+            )
 
         if counts_result.returncode != 0:
             return WorktreeStatus(
                 worktree, dirty, upstream, None, None,
                 error=_git_diagnostic(counts_result.stderr, counts_result.stdout, counts_result.returncode),
+                head=head, upstream_head=upstream_head,
             )
         counts = counts_result.stdout.split()
         if len(counts) != 2 or not all(part.isdecimal() for part in counts):
             return WorktreeStatus(
                 worktree, dirty, upstream, None, None,
                 error=f"Git returned unexpected ahead/behind counts: {counts_result.stdout.strip()!r}",
+                head=head, upstream_head=upstream_head,
             )
         ahead, behind = (int(part) for part in counts)
 
@@ -168,12 +212,15 @@ class RepositoryStatusService:
         if ahead == 0 and behind > 0:
             try:
                 ancestry_result = self.runner.run(
-                    ["merge-base", "--is-ancestor", "HEAD", "@{upstream}"],
+                    ["merge-base", "--is-ancestor", head, upstream_head],
                     cwd=worktree.path,
                     check=False,
                 )
             except (GitError, OSError) as exc:
-                return WorktreeStatus(worktree, dirty, upstream, ahead, behind, error=str(exc))
+                return WorktreeStatus(
+                    worktree, dirty, upstream, ahead, behind, error=str(exc),
+                    head=head, upstream_head=upstream_head,
+                )
             if ancestry_result.returncode == 0:
                 fast_forward_safe = True
             elif ancestry_result.returncode == 1:
@@ -182,9 +229,13 @@ class RepositoryStatusService:
                 return WorktreeStatus(
                     worktree, dirty, upstream, ahead, behind,
                     error=_git_diagnostic(ancestry_result.stderr, ancestry_result.stdout, ancestry_result.returncode),
+                    head=head, upstream_head=upstream_head,
                 )
 
-        return WorktreeStatus(worktree, dirty, upstream, ahead, behind, fast_forward_safe)
+        return WorktreeStatus(
+            worktree, dirty, upstream, ahead, behind, fast_forward_safe,
+            head=head, upstream_head=upstream_head,
+        )
 
 
 class SyncPlanner:
@@ -268,7 +319,17 @@ class SyncPlanner:
             behind=status.behind,
             action=action,
             reason=reason,
+            head=status.head,
+            upstream_head=status.upstream_head,
         )
+
+
+def _is_object_id(value: str | None) -> bool:
+    return (
+        isinstance(value, str)
+        and len(value) in {40, 64}
+        and all(character in "0123456789abcdefABCDEF" for character in value)
+    )
 
 
 def _git_diagnostic(stderr: str, stdout: str, returncode: int | None) -> str:
