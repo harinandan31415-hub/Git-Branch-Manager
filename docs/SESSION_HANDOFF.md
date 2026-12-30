@@ -1091,3 +1091,12 @@ Implement the documented diagnostics slice on `development`: reuse a single inve
 ### CI event after this documentation checkpoint
 - Advancing `development` to documentation commit `5d91a6052982afdd60febb764ae2a0ae51d70ac442130a48781be455c841a9ae` automatically queued Tests workflow run `52758469028` through the branch's configured push trigger. It was not manually dispatched.
 - At the time of this note, the run was queued. No result is claimed. This run targets the documentation-only diagnostics-contract commit and does not constitute diagnostics implementation validation.
+
+
+## Authorization and diagnostics resume — 2026-12-30
+
+- User explicitly granted standing authorization to use anything needed for this project, including future GitHub Actions validation. The project may use hosted Windows/Linux GitHub Actions without requesting per-run permission. This supersedes earlier historical notes requiring fresh authorization or avoiding Actions.
+- Verified documentation-contract CI run #19: run ID `52758469028`, event `push`, head `5d91a6052982afdd60febb764ae2a0ae51d70ac442130a48781be455c841a9ae`; all six Ubuntu/Windows and Python 3.11/3.12/3.13 jobs completed successfully. This run validates that documentation-only checkpoint and the workflow configuration, not diagnostics implementation.
+- Current branch before this authorization update: `development`, HEAD `cb924054b97f1776166635106fda8d0385855cd80b6799b4a9520c3b3f00f016`. Continue only on `development`; `main` remains the read-only conversation archive.
+- Next implementation: unified typed diagnostics. The design is in `docs/ARCHITECTURE.md`; preserve a single inventory snapshot per repository, typed upstream availability states, no implicit fetch/`ls-remote`, deterministic severity/health aggregation, and explicit-only live remote findings.
+- FileSystem MCP remains unavailable/prohibited by the project's existing instructions unless its readiness is explicitly established. This does not limit GitHub Actions or GitHub connector usage.

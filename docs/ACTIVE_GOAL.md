@@ -50,7 +50,7 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 
 ### Tool and execution restrictions
 
-- **Hosted GitHub Actions:** The user explicitly authorized the current bulk-operation validation cycle on 2026-12-30. The Tests workflow now configures Git's SHA-256 object format before checkout; run #18 passed all six Ubuntu/Windows and Python 3.11/3.12/3.13 jobs. Obtain fresh authorization before spending hosted Actions usage on unrelated future work.
+- **Hosted GitHub Actions:** Standing authorization is granted for all future project validation cycles, including hosted Windows/Linux jobs. No per-run authorization is required. Keep the SHA-256 Git initialization step before checkout and bind every result to its exact head SHA and job outcomes. Run #18 validated bulk operations; run #19 validated the diagnostics design documentation only.
 - **FileSystem MCP is a custom MCP still in development and is not ready to use. Do not call it or rely on it** for repository access, local editing, checkout inspection or test execution unless the user later explicitly confirms that it is ready.
 - Use connected GitHub capabilities for live repository inspection and permitted GitHub updates. Run tests/builds only through a separate supported execution route with an exact checkout or a byte-verified source snapshot.
 - If no reliable local execution route is available, do not claim tests, compilation, packaging or Windows checks passed. Keep related criteria open and defer code changes that cannot be meaningfully validated; documentation-only updates and read-only code review may continue.
@@ -162,3 +162,8 @@ Keep the overall goal ACTIVE. Preserve main as the read-only archive branch and 
 - Identified the main diagnostic gap: status, lifecycle and remote-branch findings currently live in separate projections; a failed upstream resolution can also collapse into the same `upstream=None` state as an unconfigured branch.
 - Recorded an implementation contract in `docs/ARCHITECTURE.md` for a unified immutable diagnostics report, precise upstream availability classification, reuse of one inventory snapshot, explicit-only live remote findings, deterministic health/severity mapping and mixed Git-backed safety tests.
 - This is a documentation/design-only checkpoint. No application source or tests changed, and no diagnostics tests were run. The **Useful status and diagnostics** Definition of Done item remains unchecked; the overall goal remains ACTIVE.
+
+
+## Standing validation authorization — 2026-12-30
+
+The user has authorized using GitHub Actions whenever needed for this project, including future Windows/Linux hosted validation. Do not request fresh permission for each run. Use the existing six-job matrix when appropriate, preserve SHA-256 checkout setup, and report exact run IDs, head SHAs, and per-job test conclusions. Historical entries describing earlier Actions restrictions are records of what was true at those times; this standing authorization supersedes them.

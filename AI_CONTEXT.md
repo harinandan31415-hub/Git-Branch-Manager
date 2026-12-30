@@ -73,11 +73,18 @@ Do not select libraries or infrastructure solely because they appear in an earli
 
 ## Tool and validation availability
 
-- **Hosted GitHub Actions validation:** The user explicitly authorized hosted workflow use for bulk-operation validation on 2026-12-30. The enabled Tests workflow must set `init.defaultObjectFormat` to `sha256` before `actions/checkout`, because this repository uses 64-character SHA-256 Git object IDs. Tie all results to exact workflow-run head SHAs. Treat this as authorization for the current validation cycle, not indefinite permission for unrelated future runs.
+- **Hosted GitHub Actions validation:** Standing authorization is in effect for all project validation cycles. Use the hosted Windows/Linux Tests workflow whenever needed without per-run reauthorization. Keep `init.defaultObjectFormat=sha256` before `actions/checkout`, because this repository uses 64-character SHA-256 Git object IDs. Tie every result to the exact workflow-run head SHA, event and job conclusions; verify the test step ran and distinguish infrastructure failures from application failures.
 - **FileSystem MCP is a custom MCP still in development and is not ready to use. Do not call it or rely on it** for repository access, local editing, checkout inspection or test execution unless the user later explicitly confirms it is ready.
 - Use connected GitHub capabilities for live repository inspection and permitted updates. Use a separate supported execution route for local tests/builds, tied to an exact checkout or byte-verified source snapshot.
 - If no reliable local execution route is available, do not claim tests, compilation, packaging or Windows checks passed. Keep related criteria open and defer code changes that cannot be meaningfully validated; documentation-only updates and read-only code review may continue.
 - An empty Actions/status result is not a passing CI run.
+
+## Standing validation authorization — updated 2026-12-30
+
+- The user grants standing permission to use GitHub Actions, including hosted Windows and Linux runners, whenever needed to validate this project. No per-run reauthorization is required.
+- Prefer the existing six-job Tests workflow (Ubuntu/Windows × Python 3.11/3.12/3.13). SHA-256 Git initialization must remain before `actions/checkout`.
+- Tie every reported result to its exact workflow run, event, head SHA and job conclusions. Check that the test step ran; distinguish checkout/runner infrastructure failures from application test failures.
+- An empty run/status list is not a pass. Do not rerun workflows unnecessarily; use the exact source/test commit and investigate failures before retrying.
 
 ## Working style
 
