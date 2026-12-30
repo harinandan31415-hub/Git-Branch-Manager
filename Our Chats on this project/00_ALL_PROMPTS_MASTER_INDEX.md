@@ -1,9 +1,9 @@
 ---
-indexed_pdfs: 7
+indexed_pdfs: 8
 canon_lore_files: 0
-canon_story_files: 7
+canon_story_files: 8
 craft_guide_files: 0
-total_p1_prompts: 17
+total_p1_prompts: 22
 rule: "Compact routing map to verbatim .md transcripts. P1=Authoritative Canon, P2=Subordinate AI Elaboration. Higher-numbered Canon Lore supersedes lower on conflicts; cross-check Retcon Audit.md. Craft Guides are non-canon."
 ---
 
@@ -37,3 +37,7 @@ Turns: T1 [p.1]: Last | T2 [p.7]: Lets continue with the next steps
 ### Git Branch Manager 6.md (Git Branch Manager 6.pdf) | 5p | 2 P1/2 P2 | 786w (~924 tok)
 Entities: Git Branch Manager, I've, FileSystem MCP, Our Chats, Next, MCP, Workflow Manager Lets, Github Actions
 Turns: T1 [p.1]: Workflow Manager Lets continue our work on Git Branch W... | T2 [p.3]: Lets continue our development of this project. When referring...
+
+### Git Branch Manager 7.md (Git Branch Manager 7.pdf) | 25p | 5 P1/5 P2 | 2,986w (~3,800 tok)
+Entities: Scripts, AppData, Local, Users, Temp, SOURCES, RepositoryStatusTests, SyncCoordinatorTests, Expected, HARINA, Harinandan, Projects
+Turns: T1 [p.1]: Workflow Manager What is the next step in Git Branch W Manager?... | T2 [p.5]: \.venv\Scripts\python.exe -W error::ResourceWarning -m pytest... | T3 [p.15]: Traceback (most recent call last): | T4 [p.17]: PS D:\Harinandan\Projects\Git-Branch-Manager> @' >> import sys... | T5 [p.22]: PS D:\Harinandan\Projects\Git-Branch-Manager>...
