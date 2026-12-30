@@ -71,7 +71,7 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 - [x] Uploaded product brief inspected and consolidated into this repository's project direction.
 - [x] Existing GitHub repository inspected; initial branch and pull-request state verified.
 - [x] Dedicated `development` branch established without changing project files on `main`.
-- [x] Project conversation archive reviewed for this session: all six current transcripts (`Git Branch Manager 0.md` through `Git Branch Manager 5.md`) were read; repeat this review on every resume.
+- [x] Project archive reference reviewed: `00_ALL_PROMPTS_MASTER_INDEX.md` and `Git Branch Manager 0.md` are the primary historical references; later numbered chats are continuation prompts and are consulted selectively.
 - [ ] Architecture and safety contract refined into an implementation-ready design.
 - [x] First Git/worktree foundation implemented and tested locally: 31 unit/integration tests passed on Python 3.13.5 + Git 2.47.3; package wheel built.
 - [x] SQLite repository registry core implemented and tested: explicit registration, persistence, linked-worktree deduplication, bounded discovery, symlink avoidance and metadata-only unregister. Total local suite at that earlier checkpoint: 45 passing tests with ResourceWarning treated as an error; package wheel rebuilt.
@@ -82,23 +82,25 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 
 - Repository: **harinandan31415-hub/Git-Branch-Manager**
 - Active working branch: **development**; preserve **main** as the read-only conversation-archive branch.
-- Live `development` HEAD before this context-policy update: **b6d6bc7aa905c34d06a311fad3066c44ebfaad8bf16196221bf9c14385a73efe** (documentation-only Branch Inventory v1 checkpoint).
+- Live `development` HEAD before the current archive-rule refinements: **f976a6265b5c19a656db5e2ebd79c6038f3725795ad52a161f67225ae237619c**; the current session's follow-up commits are documentation-only.
 - Latest code checkpoint: **940bedfc095067986d0aadbc7c3a66b38946857c7ee45f52295758c47188dafa** (`feat: add read-only local and remote branch inventory [skip ci]`).
-- `main` is currently at **b0604a4fbac142f615b6e4b372d683ddd35a22d4e524636ffbb7c5c50e369d08** and contains the `Our Chats on this project/` archive with the six session transcripts reviewed above. Do not edit or merge it.
+- `main` is currently at **b0604a4fbac142f615b6e4b372d683ddd35a22d4e524636ffbb7c5c50e369d08** and contains the read-only `Our Chats on this project/` archive. Do not edit or merge it.
 - The Branch Inventory v1 implementation adds `WorktreeManager.inventory_branches()` and exports `LocalBranchInfo`, `RemoteBranchInfo`, `SymbolicRemoteHead` and `BranchInventory`. Inventory reads local refs and cached remote-tracking refs only; it maps local branches to exact worktree paths and reports unattached branches and symbolic remote HEAD metadata. It performs no fetch, network query, pruning or worktree mutation.
 - Four focused Git-backed inventory scenarios passed in an isolated Linux harness. The changed source, package export and test blobs were independently verified against GitHub blob SHA-256 values. This harness did not run the complete project suite.
 - The previous 96-test Linux harness was a manually reconstructed workspace whose source/test blob parity was not verified; it remains supplementary diagnostic evidence only.
 - Exact-checkout full-suite, `compileall`, package-build and Windows validation remain outstanding. The FileSystem MCP cannot be used for these tasks because it is a custom in-development MCP and is not ready.
 - GitHub Actions usage is exhausted. No workflow was triggered in this session. The live pull-request search returned no open PRs; the combined status endpoint returned no checks and no push workflow runs were returned for the current pre-update development HEAD. These empty results are not CI passes.
-- This session's documentation policy update is being committed on `development` only; verify the live branch HEAD again after the update.
+- The archive-reference policy has been refined in `AI_CONTEXT.md`, this goal and the session handoff. This session made documentation-only changes; no implementation files changed.
 
 ## Next Action
 
 First obtain a supported local execution route, separate from FileSystem MCP, for an exact `development` checkout or a byte-verified source snapshot. Confirm the checkout is clean and tied to the live branch SHA, then run the complete unit/integration suite, `compileall` and package build; record exact results and fix any failures. Do not trigger GitHub Actions while usage is exhausted, and do not use the FileSystem MCP. After the current code checkpoint is validated, implement explicit, read-only remote advertised-head inspection separately from cached branch inventory. It must classify new, changed and disappeared remote heads for review without fetching, pruning, deleting branches or retargeting local worktrees. Add tests for offline/authentication failures and unchanged local refs. Keep rename candidates heuristic/manual-review only and all deletion, pruning, retargeting and cleanup review-only. Do not make unvalidated code commits merely to move faster.
 
-- 2026-12-30 — User refined the archive workflow: use `00_ALL_PROMPTS_MASTER_INDEX.md` and `Git Branch Manager 0.md` as the primary historical references; later numbered chats are mainly continuation prompts and should be consulted selectively rather than all read in full on every resume.
+- 2026-12-30 — User refined the archive workflow: use `00_ALL_PROMPTS_MASTER_INDEX.md` and `Git Branch Manager 0.md` as the primary historical references; later numbered chats are mainly continuation prompts and should be consulted selectively rather than all read in full on every resume. This supersedes the earlier instruction to read every numbered transcript in full and the earlier misclassification of the master index.
 
 ## Change History
+
+- 2026-12-30 — Tried to obtain an exact local `development` checkout through the supported container shell; Git could not resolve `github.com`. No local tests, compilation or package build were run. FileSystem MCP remains unavailable by explicit user instruction and GitHub Actions remains disabled while usage is exhausted.
 
 - 2026-12-29 — Initial project goal created from the uploaded Git Branch Manager brief. Established Python core + PowerShell Windows integration, GitHub Desktop-first operation, event-driven bidirectional synchronization and explicit safety/test requirements.
 - 2026-12-29 — Verified the goal/context bootstrap on `development` at `c1a8931dc429ca64482f99b958c8772a2107286e1ba63494f3e72e6617f02813`; implementation remains the next milestone.
