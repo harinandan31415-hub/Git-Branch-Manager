@@ -384,3 +384,48 @@ Do not trigger GitHub Actions while usage is exhausted. Do not use FileSystem MC
 - Corrected the assertion and its explanatory comment in test-only commits `71b31dc54e74f265c71961c4aa180f02d9f8cba59d8ddd36807b90761da0c7e5` and `83899510aac6900a92d7b405a98740d38217ce14cc31dd88743b08654c1e57b0`.
 - Verified the corrected test blob against the local isolated snapshot: `6d01ebe0a7edafd9d7d46da332e2e2f339667f3fc6eac97ed59fb59beadeca35`. Locally, the creation suite reports **12 passed in 2.92s**; both remote suites **22 passed, 5 subtests passed in 4.28s**; compileall succeeded.
 - User must pull the corrected test commit and rerun focused, combined, full-suite and compileall commands. No Windows rerun or full-suite result for this correction has been reported yet. No GitHub Actions workflow was triggered; PR list remains empty.
+
+
+## Latest session update — 2026-12-30 (Windows full-suite validation completed)
+
+### User-reported Windows validation
+
+The user ran the following commands on the Windows checkout after pulling the corrected test commit `83899510aac6900a92d7b405a98740d38217ce14cc31dd88743b08654c1e57b0`:
+
+- `pytest -q tests/test_remote_worktrees.py`: **12 passed in 94.57s**.
+- `pytest -q tests/test_remote_branches.py tests/test_remote_worktrees.py`: **22 passed, 5 subtests passed in 143.89s**.
+- Full `pytest -q`: **121 passed, 1 skipped, 9 subtests passed in 427.99s**.
+- `python -m compileall -q src tests`: returned successfully with no diagnostics.
+
+The only skip is `tests/test_registry.py:114`: Windows denied directory-symlink creation with `WinError 1314`, because the account lacks the required privilege. This is an environment-limited skip, not a test failure. The full-suite result validates the remote-worktree feature together with the rest of the current Python test suite on the user's Windows checkout. This is user-reported local validation, not hosted CI.
+
+### Root cause / source impact
+
+- The earlier focused Windows failure was only a test expectation mismatch: `Path.absolute()` preserved an 8.3 path spelling while production intentionally resolved the destination parent. The assertion now expects `self.parent.resolve() / ...`.
+- The correction is test-only. No production implementation change was made to `RemoteWorktreeCoordinator`.
+- Remote-worktree source commit: `f54ceaa8f9eeb6fda16583fe760ab74614a774cda08b2b1ae837f4a7c83726bc`; API export commit: `37805bb24141d790e0500f216893eb3a50225329d0836964af165874e2ab8b62`; corrected test commit: `83899510aac6900a92d7b405a98740d38217ce14cc31dd88743b08654c1e57b0`.
+
+### Repository / documentation checkpoint
+
+- Repository: `harinandan31415-hub/Git-Branch-Manager`.
+- Work branch: `development`; preserve `main` as the read-only archive.
+- `development` HEAD before this documentation update was `201852393285c06e0244056f716ccdad29b3aac7234975817621c055d461277b`.
+- Documentation-only update to `docs/ACTIVE_GOAL.md`: `6d25202263e41a00941010f2ca53f22bf89198e11d6e225b4d374099e14ab7aa`.
+- Documentation-only update to `docs/ARCHITECTURE.md`: `0222d61bce7febf5279d185507d020351c17df563a3bb15a1af466377ed3e9ca`.
+- The final handoff update is being committed after those two documentation commits; record its returned commit SHA in the next resume if needed.
+- Live `main` HEAD remains `bdccde84da83e4d16dd2fd9ad67ee3cc5b44ce575fb9431fc09729325daa12fa`.
+- No open PRs were found. No push-event workflow runs or combined commit statuses were returned for the pre-documentation development HEAD. GitHub Actions usage remains exhausted; no workflow was triggered. Empty run/status lists are not CI evidence.
+- FileSystem MCP remains unavailable and unused.
+
+### Next action
+
+Continue the branch/worktree lifecycle milestone with a strictly read-only review projection, after inspecting the current `BranchInventory`, `WorktreeInfo` and remote-inspection result models:
+
+1. Emit typed review records for worktrees marked prunable or whose registered path is missing.
+2. Represent local branches with no worktree as informational attachable candidates, never as delete candidates.
+3. Preserve exact paths, refs, commit IDs and Git-provided reasons; keep actionable warnings separate from informational entries.
+4. Add Git-backed tests for normal, missing-path, prunable, detached and unattached-branch cases.
+5. Prove that review leaves refs, HEAD, worktree registration, index and files unchanged and does not fetch, prune or delete.
+6. Run focused and full Windows validation before considering the slice complete.
+
+Do not add cleanup, pruning, branch deletion or filesystem deletion APIs. Keep the overall application goal ACTIVE; bulk sync, event-driven local/remote detection, desktop UI, Windows integration and full release readiness remain incomplete.
