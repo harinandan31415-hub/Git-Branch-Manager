@@ -227,8 +227,6 @@ class BulkSyncCoordinator:
                         item.worktree_path,
                         expected_branch=item.branch,
                         expected_upstream=item.upstream,
-                        expected_head=item.head,
-                        expected_upstream_head=item.upstream_head,
                         on_started=mark_started,
                     )
                 else:
@@ -237,6 +235,8 @@ class BulkSyncCoordinator:
                         item.action,
                         expected_branch=item.branch,
                         expected_upstream=item.upstream,
+                        expected_head=item.head,
+                        expected_upstream_head=item.upstream_head,
                         on_started=mark_started,
                     )
             except Exception as exc:
