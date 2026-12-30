@@ -210,7 +210,10 @@ class RepositoryStatusService:
 
         remote = branch_info.configured_remote if branch_info is not None else None
         merge_ref = branch_info.configured_merge_ref if branch_info is not None else None
-        target_ref = branch_info.expected_upstream_ref if branch_info is not None else None
+        target_ref = (
+            (branch_info.upstream or branch_info.expected_upstream_ref)
+            if branch_info is not None else None
+        )
         if remote is None and merge_ref is None:
             return WorktreeStatus(
                 worktree, dirty, None, None, None, head=head,

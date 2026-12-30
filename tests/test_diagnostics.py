@@ -167,7 +167,9 @@ class RepositoryDiagnosticsTests(unittest.TestCase):
                              for args in calls))
 
     def test_explicit_remote_inspection_can_be_projected_without_requery(self) -> None:
-        git(self.repository, "push", "origin", "HEAD:refs/heads/feature/new")
+        head = git(self.repository, "rev-parse", "HEAD")
+        # Add the remote head without updating this clone's remote-tracking refs.
+        git(self.base, "--git-dir", str(self.remote), "update-ref", "refs/heads/feature/new", head)
         inspection = RemoteBranchInspector(
             WorktreeManager(self.repository, runner=self.runner)
         ).inspect("origin")
