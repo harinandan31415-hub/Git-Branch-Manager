@@ -39,20 +39,21 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 
 ## Session Continuity and Tool Availability
 
-### Mandatory conversation-archive review
+### Conversation archive reference
 
-- At the beginning of **every** new or resumed project session, inspect the current contents of `main/Our Chats on this project/` and read **all** per-session files named `Git Branch Manager N.md` in chronological order. Re-list the folder on every resume so newly uploaded conversations are included. Do not rely only on the newest transcript, an earlier chat summary or this handoff.
-- Read the actual session transcripts, not just an index. The current `00_ALL_PROMPTS_MASTER_INDEX.md` is labelled as an unrelated story-world index and is not a reliable Git Branch Manager requirements summary.
-- Separate the user's authored requests/decisions from assistant-generated suggestions. An assistant suggestion is not a requirement unless the user accepted it or it was subsequently captured in current project documentation/code.
-- Use archived chats to recover intent, rationale and decisions, then reconcile them against current user instructions, live GitHub state, source code and the current project context files.
-- Treat `main` as the read-only conversation archive. Do not make project implementation/context commits on `main`, and do not merge `main` into `development` just to inspect the archive.
+- On every resume, re-enumerate `main/Our Chats on this project/` to notice newly uploaded material.
+- Use `00_ALL_PROMPTS_MASTER_INDEX.md` as the compact navigation/index and `Git Branch Manager 0.md` as the primary source for the original requirements, preferences and foundational design decisions.
+- Later `Git Branch Manager N.md` transcripts are mainly continuation prompts/checkpoints. They do not all need to be read in full on every resume. Consult a specific later transcript when the index, a gap in current project records or an unresolved historical detail makes it relevant; inspect new additions to determine whether they contain a substantive decision.
+- Current user instructions, live GitHub state, source code, `AI_CONTEXT.md`, this goal and `docs/SESSION_HANDOFF.md` remain the operational source of truth. Use archived conversations to clarify intent and decision history.
+- Distinguish the user's decisions from assistant suggestions. A suggestion is not a requirement unless it was accepted or incorporated into current project documentation/code.
+- Treat `main` as a read-only archive branch. Do not commit project changes there or merge it into `development` merely to read the archive.
 
 ### Tool and execution restrictions
 
-- **GitHub Actions usage is exhausted.** Do not trigger, rerun or deliberately queue hosted workflows until the user explicitly confirms that usage is available again. Keep workflow configuration intact and use `[skip ci]` in commit messages while this restriction applies. Report hosted CI as unavailable/unverified.
+- **GitHub Actions usage is exhausted.** Do not trigger, rerun or deliberately queue hosted workflows until the user explicitly confirms that usage is available again. Keep workflow configuration intact and use `[skip ci]` on commit messages while this restriction remains in force. Report hosted CI as unavailable/unverified.
 - **FileSystem MCP is a custom MCP still in development and is not ready to use. Do not call it or rely on it** for repository access, local editing, checkout inspection or test execution unless the user later explicitly confirms that it is ready.
-- Use the connected GitHub capabilities for live repository inspection and permitted GitHub updates. Run tests/builds only through a separate supported execution route with an exact checkout or a byte-verified source snapshot.
-- If no reliable local execution route is available, do not claim tests, compilation, packaging or Windows checks passed. Keep the related criteria open and defer code changes that cannot be meaningfully validated; documentation-only updates and read-only code review may continue.
+- Use connected GitHub capabilities for live repository inspection and permitted GitHub updates. Run tests/builds only through a separate supported execution route with an exact checkout or a byte-verified source snapshot.
+- If no reliable local execution route is available, do not claim tests, compilation, packaging or Windows checks passed. Keep related criteria open and defer code changes that cannot be meaningfully validated; documentation-only updates and read-only code review may continue.
 - An empty Actions/status result is not a passing CI run.
 
 ## Validation
@@ -94,6 +95,8 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 ## Next Action
 
 First obtain a supported local execution route, separate from FileSystem MCP, for an exact `development` checkout or a byte-verified source snapshot. Confirm the checkout is clean and tied to the live branch SHA, then run the complete unit/integration suite, `compileall` and package build; record exact results and fix any failures. Do not trigger GitHub Actions while usage is exhausted, and do not use the FileSystem MCP. After the current code checkpoint is validated, implement explicit, read-only remote advertised-head inspection separately from cached branch inventory. It must classify new, changed and disappeared remote heads for review without fetching, pruning, deleting branches or retargeting local worktrees. Add tests for offline/authentication failures and unchanged local refs. Keep rename candidates heuristic/manual-review only and all deletion, pruning, retargeting and cleanup review-only. Do not make unvalidated code commits merely to move faster.
+
+- 2026-12-30 — User refined the archive workflow: use `00_ALL_PROMPTS_MASTER_INDEX.md` and `Git Branch Manager 0.md` as the primary historical references; later numbered chats are mainly continuation prompts and should be consulted selectively rather than all read in full on every resume.
 
 ## Change History
 
