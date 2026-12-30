@@ -800,3 +800,66 @@ Documentation checkpoint correction:
 - `docs/ACTIVE_GOAL.md` now distinguishes the tested source-code checkpoint `b1547c4` from later documentation-only branch tips.
 - Active-goal documentation correction commit: `2761ac5084b7bdc8884115d2465f93d63164cc097f74dab34f254ae9e823587b`.
 - This handoff update is also documentation-only; no source code or test files changed.
+
+
+## Latest development update — structured recovery reporting (2026-12-30)
+
+### Verified branch and project rules
+
+- Repository: `harinandan31415-hub/Git-Branch-Manager`.
+- Work only on `development`; preserve `main` as the read-only archive.
+- Starting branch HEAD for this slice: `bf163420a44635efd27827b35f58832552270a78e54444f87415d2586b2d80f5`.
+- Latest `main` HEAD observed: `1ffa5fc8ba3ebe2c2308669d7f6d17d4760ba8c0027f5d6460687dd66fcf89b4`; no implementation or context updates were made to it.
+- The last verified open-PR search returned 0 open PRs.
+- GitHub Actions usage remains exhausted. No workflows were triggered; hosted CI for this slice is unverified. FileSystem MCP remains prohibited and unused.
+
+### Implementation committed on development
+
+- `84e09c46ec33e149236de33a69d1b90905d424c6b2a26c97c22f5b236440d82a` — introduces `RecoveryOutcome`, `RecoveryItemResult`, `RecoveryReport`, the backward-compatible recovery wrapper, structured reporting and public exports. It adds registration-ID and checked-out-branch identity checks before the lock. It updates architecture documentation.
+- `3a121ae374997842bca27b2a4a0d361cb0fbeaa4a75b80b616789268bd17130a` — handles ambiguous journal-finalization errors by rereading durable state. If readback confirms `INTERRUPTED`, the report says so; otherwise it reports an unresolved inspection failure without assuming rollback or inviting automatic retry. Adds a post-commit/readback-raised regression test.
+- `b8190b11c367bd9976f5011e6814b2bb0175d23854ac103e92b28d7b0f1f7b1d` — adds a regression case proving that when the finalization call commits but journal readback itself fails, the report does not assume the entry remained RUNNING. It also removes an unused fake lock-failure field.
+
+### Recovery report contract
+
+`BulkSyncCoordinator.recover_interrupted_report()` returns a `RecoveryReport` with one result for each running journal item observed at the beginning of recovery. Each `RecoveryItemResult` contains the journal item snapshot, a `RecoveryOutcome`, and a human-readable message.
+
+Outcomes:
+- `marked-interrupted`: original repository registration ID and checked-out branch still match, branch lock acquired, and durable journal state confirms interruption.
+- `lock-busy`: lock is occupied; item remains running.
+- `registration-mismatch`: the path now resolves to a different registration; no lock is acquired.
+- `branch-mismatch`: registration matches but the worktree is now on a different branch or detached; no lock is acquired.
+- `inspection-failed`: registration/lock/finalization/readback could not be safely established. Where a finalization error occurs, the implementation rereads the durable item; if even that fails, the message explicitly says the persisted status is unconfirmed.
+
+The report provides `counts`, `recovered_items` and `unresolved_items`. The existing `recover_interrupted()` continues to return only the tuple of successfully marked `JournalItem` records for API compatibility. Recovery never replays fetch, push or fast-forward work.
+
+### Regression coverage added
+
+The focused test module now contains 24 test methods. New cases cover successful structured reporting and counts, replacement registration, branch change, busy lock, registration lookup failure, journal write failure, a committed transition followed by a raised readback, and an unavailable readback after a durable commit. The tests also assert that recovery does not call either sync execution or fetch-only.
+
+**Validation status:** the new code and tests have not been run locally, on Windows or in hosted CI. This is not a passing test claim. The previous Windows-validated code checkpoint remains `b1547c4` (17 focused tests passed; full suite 134 passed, 1 environment-limited skip, 9 subtests; compileall succeeded). The new branch tip must pass the commands below before the implementation is considered validated.
+
+### Next action — required local Windows validation
+
+After fetching and pulling `development` in GitHub Desktop, run:
+
+```powershell
+.\.venv\Scripts\python.exe -W error::ResourceWarning -m pytest -q tests/test_bulk_sync.py
+```
+
+If focused tests pass:
+
+```powershell
+.\.venv\Scripts\python.exe -W error::ResourceWarning -m pytest -q
+.\.venv\Scripts\python.exe -m compileall -q src tests
+```
+
+Pay particular attention to the branch-mismatch test, the journal-finalization ambiguity tests, the legacy wrapper, and the assertion that no Git operation is replayed. Report exact output. Keep the goal ACTIVE and the bulk milestone unchecked.
+
+### Fastest safe remaining sequence
+
+1. Complete and Windows-validate structured recovery reporting.
+2. Finish full selected/all-branch bulk orchestration and operation summaries using existing planner, coordinator and journal abstractions; avoid duplicating logic.
+3. Implement local filesystem/Git event detection with bounded overflow/restart recovery and loop suppression.
+4. Implement secure, authenticated remote notification delivery, durable deduplication/retry and targeted reconciliation without polling.
+5. Build a desktop dashboard over the stable service APIs, then PowerShell install/startup/upgrade/uninstall.
+6. Run full Windows end-to-end validation, package/release checks and update documentation. Do not mark the project complete until every Definition of Done item has evidence.
