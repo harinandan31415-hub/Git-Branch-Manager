@@ -246,7 +246,7 @@ class SyncCoordinatorTests(unittest.TestCase):
         approved = self.preview_item()
         self.assertEqual(approved.head, first_head)
         remote_before = git(self.repo, "rev-parse", "refs/remotes/origin/main")
-        self.local_commit("second-local.txt", "second\n")
+        second_head = self.local_commit("second-local.txt", "second\n")
         started = []
 
         result = self.execute_previewed(
@@ -258,7 +258,7 @@ class SyncCoordinatorTests(unittest.TestCase):
         self.assertIn("local HEAD commit changed since the preview", result.message)
         self.assertEqual(started, [])
         self.assertEqual(git(self.repo, "rev-parse", "refs/remotes/origin/main"), remote_before)
-        self.assertEqual(git(self.repo, "rev-parse", "HEAD"), git(self.repo, "rev-parse", "refs/heads/main"))
+        self.assertEqual(git(self.repo, "rev-parse", "HEAD"), second_head)
 
     def test_upstream_rewind_is_rejected_even_if_push_action_remains(self) -> None:
         original_head = git(self.repo, "rev-parse", "HEAD")
