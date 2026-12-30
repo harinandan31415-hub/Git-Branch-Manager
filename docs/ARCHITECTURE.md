@@ -158,3 +158,51 @@ Add an explicit branch inventory operation to the worktree-management layer.
 ### 5. Test contract
 
 Use temporary repositories and bare remotes to cover local/remote refs, symbolic remote HEAD, branches with slashes, multiple remotes, detached/locked/prunable worktrees, dirty worktrees, checked-out versus unattached local branches, offline inventory, new/deleted/updated remote refs, ambiguous rename candidates, path collisions and post-create verification. Assert that inventory and remote inspection do not change refs, HEAD, index or working files. Assert that all cleanup classifications are non-mutating.
+
+
+## Remote advertised-branch inspection — implementation contract
+
+The next remote-state feature is a separate, explicitly invoked, read-only inspection. It must not be folded into `inventory_branches()`, because the normal inventory is intentionally offline and uses cached refs only.
+
+### Query boundary
+
+- Accept a configured remote **name**, not a caller-supplied URL. Resolve it against the repository's configured remote names before querying; reject unknown names.
+- Invoke `git ls-remote --heads <remote-name>` through the existing `GitRunner`. Do not call subprocess directly, perform a fetch, update remote-tracking refs, prune, or change the checkout.
+- Let the existing Git process boundary enforce a finite timeout and non-interactive credential behaviour. Surface authentication, transport and timeout failures as inspection errors; never reinterpret them as an empty branch list.
+- A successful empty response is a valid empty advertisement. Keep that distinct from command failure.
+- Parse each output record as an object ID and a full `refs/heads/<branch>` ref. Reject malformed records, invalid object IDs, refs outside `refs/heads/`, empty branch names and duplicate branch refs. Preserve slash-containing branch names and full refs exactly.
+- The operation must return no partial inventory on malformed output or command failure. Include the selected configured remote identity in the result/error.
+
+### Result and classification contract
+
+The inspection result should preserve both the complete advertised branch set and the cached comparison set, then classify each branch without mutation:
+
+| Classification | Meaning |
+|---|---|
+| `UNCHANGED` | Advertised branch exists in cached remote-tracking refs at the same object ID |
+| `NEW_REMOTE_BRANCH` | Advertised branch has no matching cached remote-tracking ref |
+| `UPDATED_REMOTE_BRANCH` | Advertised branch exists in cache but its object ID differs |
+| `NO_LONGER_ADVERTISED` | Cached remote-tracking branch is absent from the successful advertisement |
+| `POSSIBLE_RENAME` | Optional review hint only: exactly one disappeared and one new branch on the same remote share the same object ID |
+
+- A successful advertisement that no longer contains a cached branch creates a review record only. It must not delete the local branch, worktree, folder or cached remote-tracking ref.
+- A command failure creates an inspection error, not `NO_LONGER_ADVERTISED` records. Existing cached refs remain untouched.
+- A possible rename is a hypothesis, not proof. Emit it only for a unique one-to-one same-remote/same-tip pairing. Ambiguous matches remain separate new/disappeared records.
+- Keep remote state separate from local branch/worktree state. An advertised branch does not authorize automatic local branch creation or worktree creation.
+
+### Required tests and invariants
+
+Use temporary repositories and local bare remotes so tests do not depend on a live network or GitHub credentials.
+
+1. New advertised branch versus absent cached ref.
+2. Unchanged advertised/cached branch with matching object ID.
+3. Updated remote branch whose advertised object ID differs from cache.
+4. Cached branch deleted from the bare remote and reported as review-only.
+5. Unique same-tip rename hint and ambiguous same-tip candidates that must not be paired.
+6. Nested branch names and multiple configured remotes, including remote names that share prefixes where supported.
+7. Unknown remote name rejected before any query.
+8. Empty remote advertisement distinguished from authentication, transport and timeout failures.
+9. Malformed, duplicate and out-of-scope output records rejected without returning partial results.
+10. Snapshot local refs, `HEAD`, index and working-tree files before and after inspection; assert they are unchanged. In particular, `refs/remotes/*` must not be modified.
+
+Do not begin reviewed remote-worktree creation or lifecycle cleanup until this read-only inspection has an independently tested result contract. Cleanup remains review-only and no automatic prune/delete API is permitted.
