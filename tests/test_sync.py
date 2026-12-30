@@ -81,8 +81,9 @@ class SyncCoordinatorTests(unittest.TestCase):
     def current_action(self) -> SyncAction:
         from git_branch_manager.status import RepositoryStatus
         from git_branch_manager.worktrees import WorktreeManager
-        worktree = WorktreeManager(self.repo, runner=self.runner).list()[0]
-        status = self.status._inspect_worktree(worktree)
+        manager = WorktreeManager(self.repo, runner=self.runner)
+        worktree = manager.list()[0]
+        status = self.status.inspect_worktree(manager, worktree)
         return self.planner.build((RepositoryStatus(self.record, (status,)),)).items[0].action
 
     def preview_item(self):

@@ -171,6 +171,13 @@ class RepositoryDiagnosticsTests(unittest.TestCase):
         inspection = RemoteBranchInspector(
             WorktreeManager(self.repository, runner=self.runner)
         ).inspect("origin")
+        self.assertIn(
+            "feature/new",
+            {item.branch for item in inspection.changes
+             if item.classification.value == "new_remote_branch"},
+            msg=f"remote inspection changes were: {inspection.changes!r}",
+        )
+        self.assertEqual(self.record.id, self.registry.list()[0].id)
         calls = []
         original = self.runner.run
 
@@ -181,7 +188,12 @@ class RepositoryDiagnosticsTests(unittest.TestCase):
         with patch.object(self.runner, "run", side_effect=recording):
             report = self.report(remote_inspections={self.record.id: (inspection,)})
 
-        self.assertIn(DiagnosticCode.REMOTE_BRANCH_NEW, self.codes(report))
+        self.assertIn(
+            DiagnosticCode.REMOTE_BRANCH_NEW,
+            self.codes(report),
+            msg=f"repository id={self.record.id!r}, report id={report.status.repository.id!r}, "
+                f"supplied changes={inspection.changes!r}, diagnostics={report.diagnostics!r}",
+        )
         self.assertFalse(any(args and args[0] == "ls-remote" for args in calls))
 
 
