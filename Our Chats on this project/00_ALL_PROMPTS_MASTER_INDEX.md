@@ -1,9 +1,9 @@
 ---
-indexed_pdfs: 12
+indexed_pdfs: 13
 canon_lore_files: 0
-canon_story_files: 12
+canon_story_files: 13
 craft_guide_files: 0
-total_p1_prompts: 38
+total_p1_prompts: 40
 rule: "Compact routing map to verbatim .md transcripts. P1=Authoritative Canon, P2=Subordinate AI Elaboration. Higher-numbered Canon Lore supersedes lower on conflicts; cross-check Retcon Audit.md. Craft Guides are non-canon."
 ---
 
@@ -57,3 +57,7 @@ Turns: T1 [p.1]: Workflow Manager Lets continue our work on Git Branch W... | T2
 ### Git Branch Manager 11.md (Git Branch Manager 11.pdf) | 14p | 4 P1/4 P2 | 1,745w (~2,167 tok)
 Entities: Windows, Scripts, Git-Branch-Manager, Harinandan, Projects, ResourceWarning, Local, Recovery, WinError, AppData, HARINA, Users
 Turns: T1 [p.1]: Workflow Manager Lets continue our work on Git Branch W Manager... | T2 [p.8]: Lets continue development and try to finish this project as... | T3 [p.12]: PS D:\Harinandan\Projects\Git-Branch-Manager>... | T4 [p.14]: Copy prompt
+
+### Git Branch Manager 12.md (Git Branch Manager 12.pdf) | 4p | 2 P1/2 P2 | 675w (~783 tok)
+Entities: Windows, Git Branch Manager, GitHub Actions, Success, Workflow Manager Let's
+Turns: T1 [p.1]: Workflow Manager Let's continue with Git Branch Manager W FAST.... | T2 [p.3]: Could you test if Github Actions is available now?
