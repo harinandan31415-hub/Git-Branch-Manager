@@ -82,31 +82,33 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 
 ## Current Checkpoint
 
-- Repository: **harinandan31415-hub/Git-Branch-Manager**
-- Active working branch: **development**. **main** remains the read-only conversation-archive branch.
-- Latest verified branch HEAD before this goal-file update: **34317236cfdfb9ecd3f4d24d684fb567b57b987edf71b3dd8622a19d2d2c0480**; this is a documentation-only checkpoint following the lifecycle code commits.
-- Lifecycle-review source commit: **553113dc099a81f09a5fe52769cb83545ce1c62cf4fd5c55df1ab67d2657610a**.
-- Lifecycle-review test commit: **e725f4362f2a6ad17f6789e8ac3d1a08319277f1279983a5b19cdd5898e684ab**.
-- Public package export commit: **34317236cfdfb9ecd3f4d24d684fb567b57b987edf71b3dd8622a19d2d2c0480**.
-- Exact verified Git blob SHAs for the focused snapshot: `git.py` **4c77ed0f72a6b9676e68110800261722fc5db1c6894387b9d8351f6032cfde0c**; `worktrees.py` **0566dadd7656614a8e6245b9658ef2d307edc63b8b561b1c52047fd787fadbad**; `lifecycle_review.py` **b92a41b7c17f40783411320964c91f5de0473ceacb9375d290401d313bf0b8a9**; `tests/test_lifecycle_review.py` **ddb64eb363e2f5a4c9541ebdbadf184a60628b37aa60233c8eb26b57703924ba**.
-- Focused local evidence (Python 3.13.5 / Git 2.47.3): `pytest -q tests/test_lifecycle_review.py` — **6 passed in 1.24s**; source/test `compileall` succeeded. The snapshot contained the exact byte-verified dependencies and focused test files, but not every repository module. This is not full-suite or Windows evidence.
-- The reviewer classifies prunable, missing, non-directory, detached and locked worktrees separately; preserves Git's exact lock/prunable reasons; keeps worktree warnings separate from unattached-branch candidates; and excludes branches still associated with a missing/prunable registered worktree.
-- The non-mutation test verifies one inventory call, only the three read-only inventory Git commands, and unchanged refs, HEAD, index, worktree registrations, status and tracked file contents.
-- Prior Windows validation for the remote-worktree-creation slice remains **121 passed, 1 environment-limited symlink skip, 9 subtests passed**, with `compileall` successful. It does not cover this new lifecycle-review code.
-- `main` archive HEAD at session start: **46bf6a6229d3171943f8e913aea9b216ad2886558502ed16f5db823dfceb4586**; preserved.
-- No open pull requests were found. GitHub Actions usage remains exhausted; no workflows were run. FileSystem MCP remains prohibited and unused.
+- Repository: **harinandan31415-hub/Git-Branch-Manager**.
+- Active branch: **development**; preserve `main` as the read-only conversation-archive branch.
+- Latest branch HEAD before this documentation update: **1c301b3f0db2726a4dd6e57cdc4378c11271f256b3bd13d262ccaee45aa35f58**.
+- Lifecycle review implementation: `553113dc099a81f09a5fe52769cb83545ce1c62cf4fd5c55df1ab67d2657610a`; test implementation: `e725f4362f2a6ad17f6789e8ac3d1a08319277f1279983a5b19cdd5898e684ab`; public API export: `34317236cfdfb9ecd3f4d24d684fb567b57b987edf71b3dd8622a19d2d2c0480`.
+- Windows path-assertion correction (test-only): **1c301b3f0db2726a4dd6e57cdc4378c11271f256b3bd13d262ccaee45aa35f58**. Production source is unchanged.
+- User-reported first Windows validation before the assertion correction: lifecycle tests **3 passed, 3 failed**; full suite **124 passed, 3 failed, 1 skipped, 9 subtests passed in 514.09s**; `compileall -q src tests` succeeded. The only skip is `tests/test_registry.py:114` due to Windows directory-symlink privilege `WinError 1314`.
+- All three failures were test assumptions about Windows path spellings: locked/detached worktree lookup used lexical `Path == Path`; the missing path comparison used an 8.3 alias rather than the resolved parent; the permission-error mock also compared lexical spellings and therefore did not intercept the path metadata call.
+- Updated the tests to use `Path.samefile()` for existing paths, `stale_path.parent.resolve() / stale_path.name` for the absent leaf, and `samefile()` in the permission mock. No production implementation change was needed based on these failures.
+- Post-fix focused tests, full suite and compileall have **not yet been rerun**. Keep this feature pending Windows revalidation.
+- The earlier full Windows validation (121 passed, 1 environment-limited skip, 9 subtests) applies to the preceding remote-worktree feature, not lifecycle review.
+- `main` HEAD at the start of the latest validation fix: **46bf6a6229d3171943f8e913aea9b216ad2886558502ed16f5db823dfceb4586**; preserved. No GitHub Actions workflows were triggered. No FileSystem MCP was used.
 
 ## Next Action
 
-The read-only lifecycle review projection is committed on `development`. The next gate is validation against the user's complete Windows checkout.
+The lifecycle-review tests now account for Windows 8.3 short-path aliases. Pull the latest `development` branch and rerun:
 
-1. Pull the latest `development` branch in GitHub Desktop.
-2. Run `pytest -q tests/test_lifecycle_review.py`, then the complete `pytest -q` suite and `python -m compileall -q src tests`.
-3. Fix any platform-specific failures and record the exact Windows results. Keep the branch/worktree milestone open until this validation is recorded.
+1. `pytest -q tests/test_lifecycle_review.py`
+2. `pytest -q`
+3. `python -m compileall -q src tests`
 
-Do not trigger GitHub Actions while usage is exhausted. Do not add cleanup, pruning, branch deletion or filesystem deletion operations. The overall project goal remains ACTIVE; safe bulk-sync completeness, event-driven detection, desktop UI, Windows integration and release readiness remain incomplete.
+Record exact results. If tests still fail, investigate the remaining failure as a possible implementation issue rather than weakening assertions. Keep the overall project goal ACTIVE; no cleanup/delete/prune operations are allowed. GitHub Actions remains disabled while the user's usage limit is exhausted.
 
 ## Change History
+
+- 2026-12-30 — User-reported Windows validation found three lifecycle-review test failures caused by lexical path comparisons across 8.3/long-path spellings; full suite otherwise reported 124 passed, 3 failed, 1 environment-limited symlink skip, 9 subtests, and compileall succeeded. Fixed the test assertions only in `1c301b3f0db2726a4dd6e57cdc4378c11271f256b3bd13d262ccaee45aa35f58`. No production code changed. Awaiting post-fix focused/full Windows rerun.
+
+
 
 - 2026-12-30 — Implemented and committed the read-only worktree lifecycle review projection, tests and public exports. Six focused Git-backed tests passed in a byte-verified Linux snapshot and compileall succeeded. Full package suite and Windows validation remain outstanding. No lifecycle deletion/pruning actions were introduced.
 
