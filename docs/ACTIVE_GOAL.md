@@ -120,3 +120,11 @@ Keep the overall goal ACTIVE and the Safe Bulk Operations criterion unchecked un
 - Pull requests: none found. For `development` tip `f3659a5`, combined statuses returned zero checks and push-event Actions runs returned zero runs. Hosted CI is unverified, not passing.
 - Existing Windows validation remains the recorded evidence: focused bulk tests 24 passed; full suite 141 passed, 1 environment-limited skip, 9 subtests passed; compileall succeeded. The skip is `tests/test_registry.py:114` due Windows `WinError 1314` directory-symlink privilege.
 - This resume was a read-only source review plus project-context maintenance. No application source or test files were changed. Safe Bulk Operations remains ACTIVE and incomplete.
+
+## Bulk orchestration contract refinement — 2026-12-30
+
+- Reviewed the live `bulk.py`, `sync.py`, `status.py`, `journal.py`, `__init__.py`, bulk tests and architecture contract on `development`.
+- Added a precise architecture contract for selected and all-eligible operations: safe sync eligibility; dirty fetch-only eligibility; one deterministic result per preview item; explicit not-selected/skipped/needs-review/not-started/succeeded/failed dispositions; durable attempt markers; complete preview journaling; batch-state aggregation; and mixed-batch Git-backed regression coverage.
+- This is a documentation/design checkpoint only. No application source or tests changed. The Safe bulk operations Definition of Done item remains unchecked; implementation and focused/full validation are still required.
+- Execution environment check: Python 3.13.5, Git 2.47.3 and pytest 9.0.2 are available. A fresh `git ls-remote` attempt still fails because this container cannot resolve `github.com`; therefore no exact checkout or test run was available. Do not commit unvalidated code.
+- Preserve `main`; do not trigger GitHub Actions while the usage restriction remains active and do not use FileSystem MCP.
