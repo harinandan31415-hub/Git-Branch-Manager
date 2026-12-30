@@ -918,7 +918,7 @@ Resume from the repository's live `development` branch and read `AI_CONTEXT.md`,
 - Repository: `harinandan31415-hub/Git-Branch-Manager`.
 - Implementation branch: `development`; live HEAD: `f3659a571a58f1ac384eb858c2c166bdaa5e8d27ccb216db931d8815a4bb8bd1` (`docs: record Windows recovery validation and next bulk milestone [skip ci]`).
 - Latest source/test checkpoint: `b8190b11c367bd9976f5011e6814b2bb0175d23854ac103e92b28d7b0f1f7b1d`. Comparing that commit to the live tip shows only documentation changes in `docs/ACTIVE_GOAL.md` and `docs/SESSION_HANDOFF.md`; the validated application source/tests are unchanged.
-- `main` remains a read-only archive branch at `2cf4e10138373663d25265630bc46b0c77f86765f4876e35e2e916f04441a9cf`. Re-enumerated `main/Our Chats on this project/`; transcripts 0–11 and the master index are present. Read the index and original transcript 0. No archive or implementation changes were made on `main`.
+- `main` remains a read-only archive branch at `2cf4e10138373663d25265630bc46b0c77f86765f4876e35e2e916f04441a9cf`. Re-enumerated `main/Our Chats on this project/`; transcripts 0–11 and the master index are present. Read the index, original transcript 0 and newly added transcript 11. Transcript 11 confirms the recorded Windows-validation results at checkout `6219a39` and the same selected/all-branch bulk milestone; it adds no new scope or branch restrictions. No archive or implementation changes were made on `main`.
 - Pull requests: 0. For live `development` HEAD `f3659a5`, the combined status endpoint returned 0 checks and push-event Actions returned 0 runs. Hosted CI is unverified, not passing.
 - GitHub Actions usage remains exhausted; no workflow was triggered. FileSystem MCP remains prohibited and unused.
 
