@@ -40,6 +40,8 @@ The project is a Windows-first, multi-repository Git/worktree manager with safe 
 
 ## Work completed this session
 
+- User-reported Windows validation of the remote-branch-inspection commit completed: focused tests 10 passed / 5 subtests passed in 33.01s; full suite 109 passed, 1 skipped / 9 subtests passed in 362.58s; compileall succeeded. The single skip is Windows directory-symlink privilege (`WinError 1314`). No Actions run was triggered.
+
 - Located `Incoming/Git Branch Manager.md` in the private `ChatGPT-File-Transfer` repository and read the complete project brief.
 - Verified staging repository default branch is `main` and reviewed its README/folder workflow.
 - Located existing private repository `harinandan31415-hub/Git-Branch-Manager`.
@@ -65,12 +67,14 @@ The project is a Windows-first, multi-repository Git/worktree manager with safe 
 - At the start of archive reconciliation, development was at f5fd41eb263d36eee87b7dbe321d941094d1d8788f2c7d9846acb61272c21c30 (Undo), which reversed the preceding Chat Update commit 8602b9d874cf94c057fdce130e2d16115c98556725ae81f3391626fb5391c5d6 that temporarily added the nine conversation archive files to the wrong branch. The archive files are absent from development. Documentation-only reconciliation commits a054aff843fdcdf3e03f57560244f65ed2c0869e97ca130f064e40ee4f2fb8d5 and 536a645dc8a7f21d8c3cd2583a814dc8b04cc6d984d8fb981890239753f148f2 followed; no application source was changed.
 - The intended conversation archive is on main, now at bdccde84da83e4d16dd2fd9ad67ee3cc5b44ce575fb9431fc09729325daa12fa. It contains the master index and transcripts 0–7. The latest archive cleanup corrected the unrelated Story World/canon labels, preserved transcript bodies, and removed 32 accidentally uploaded generated files from dist/, .egg-info/, and __pycache__/. A fresh tree inspection confirmed no generated artifacts remain.
 - No open pull requests were found. Actions runs 52704164133 and 52704260829, associated with the accidental archive add/remove pushes, ended in failure. No combined status checks were returned. These results are not hosted test evidence. GitHub Actions usage is exhausted; do not trigger or rerun workflows.
-- Read-only remote advertised-head inspection is implemented at `4e0367e4e330284fa6d40d935ee8478adee762e7a755fcc675e486129ae57f37`: configured-remote validation, non-mutating `ls-remote`, atomic parsing, branch classifications and unique rename hints. Ten focused local Git-backed tests passed in an isolated snapshot; Windows/full-project validation is pending. Reviewed remote worktree creation, branch/worktree lifecycle review records, event processing, desktop UI and installation remain unimplemented.
+- Read-only remote advertised-head inspection is implemented at `4e0367e4e330284fa6d40d935ee8478adee762e7a755fcc675e486129ae57f37`: configured-remote validation, non-mutating `ls-remote`, atomic parsing, branch classifications and unique rename hints. Ten focused local Git-backed tests passed in an isolated snapshot. User-reported Windows validation on the full checkout now passes: focused suite 10 passed / 5 subtests passed in 33.01s; full suite 109 passed, 1 skipped (directory-symlink privilege limitation, `WinError 1314`), 9 subtests passed in 362.58s; `compileall -q src tests` succeeded. Reviewed remote worktree creation, branch/worktree lifecycle review records, event processing, desktop UI and installation remain unimplemented.
 - Git installation details, minimum supported Git version, UI toolkit, batching defaults and remote webhook-relay hosting are not yet validated.
 - The event-driven remote path still needs a secure, reachable relay or verified alternative; a local filesystem watcher alone does not satisfy no-polling remote synchronization.
 - FileSystem MCP remains unavailable and has not been used. Windows end-to-end validation of the eventual desktop application remains outstanding.
 
 ## Validation performed
+
+- User-reported Windows checkout validation (2026-12-30): `pytest -q tests/test_remote_branches.py` — **10 passed, 5 subtests passed in 33.01s**; full `pytest -q` — **109 passed, 1 skipped, 9 subtests passed in 362.58s**; `python -m compileall -q src tests` completed successfully. The only skip was `tests/test_registry.py:114`: Windows could not create the directory symlink due to `WinError 1314`. This is direct Windows evidence from the user's checkout, not a hosted CI result.
 
 - Repository metadata, default branch, root contents, branch list, pull-request search and commit history were inspected through GitHub.
 - The new `development` branch was created from the exact starting `main` SHA and `main` has remained untouched.
@@ -83,21 +87,7 @@ The project is a Windows-first, multi-repository Git/worktree manager with safe 
 
 ## Next action
 
-Validate the remote-branch-inspection implementation on Windows before adding another feature.
-
-1. In GitHub Desktop, select the Git Branch Manager repository, confirm branch `development`, Fetch origin and Pull origin. The latest commit should start with `4e0367e`.
-2. Run the focused tests in PowerShell:
-   ```powershell
-   .\.venv\Scripts\python.exe -W error::ResourceWarning -m pytest -q tests/test_remote_branches.py
-   ```
-   Expected: 10 passed.
-3. Run the full test suite:
-   ```powershell
-   .\.venv\Scripts\python.exe -W error::ResourceWarning -m pytest -q
-   ```
-4. Run `.\.venv\Scripts\python.exe -m compileall -q src tests`.
-5. Record the exact focused/full-suite/compile results. Do not trigger GitHub Actions while usage is exhausted.
-6. Once Windows validation passes, implement the next slice: explicit reviewed creation of a local branch and worktree from a selected remote-tracking ref, with exact destination, precondition revalidation and post-creation verification. No deletion/pruning.
+Windows validation of the read-only remote-inspection slice is complete. The next implementation slice is explicit, reviewed creation of a local branch/worktree from a selected cached remote-tracking ref. The design and implementation must bind the preview to the exact repository, remote, remote branch, cached ref/object ID, local branch name and destination; reject stale or invalid state; revalidate immediately before mutation; create from the exact reviewed commit; set and verify the upstream; and preserve any partial success for inspection instead of deleting it as rollback. Cover stale previews, destination races, branch collisions, tracking setup and non-destructive failures with Git-backed tests. Do not fetch or prune automatically and do not trigger GitHub Actions. After exact-snapshot validation, request the user's Windows focused/full-suite validation.
 
 ## Resume instruction
 
