@@ -1,15 +1,28 @@
 ---
-indexed_pdfs: 8
-canon_lore_files: 0
-canon_story_files: 8
-craft_guide_files: 0
-total_p1_prompts: 22
-rule: "Compact routing map to verbatim .md transcripts. P1=Authoritative Canon, P2=Subordinate AI Elaboration. Higher-numbered Canon Lore supersedes lower on conflicts; cross-check Retcon Audit.md. Craft Guides are non-canon."
+project: "Git Branch Manager"
+document_type: conversation_archive_index
+transcript_count: 8
+latest_transcript: "Git Branch Manager 7.md"
+archive_updated: 2026-12-30
 ---
 
-# MY STORY WORLD — MASTER CANON ROUTING INDEX
+# Git Branch Manager — Conversation Archive Index
 
-## 2. Canon Story & Screenplay Scripts
+This folder contains historical conversations about the Git Branch Manager project. Use this index for navigation; current user instructions, live repository state, `AI_CONTEXT.md`, `docs/ACTIVE_GOAL.md`, and `docs/SESSION_HANDOFF.md` remain authoritative for current decisions and implementation status.
+
+## Primary references
+
+- `00_ALL_PROMPTS_MASTER_INDEX.md` — this compact navigation index.
+- `Git Branch Manager 0.md` — the original project request, foundational requirements, and initial design discussion.
+
+## Continuation transcripts
+
+The numbered transcripts after `Git Branch Manager 0.md` are mainly continuation checkpoints. Consult the relevant one when recovering a recent decision, test result, or unresolved detail; there is no need to read every later transcript in full on each resume.
+
+## Archive note
+
+The transcript files preserve the conversation text. Some image references in the original export point to an `Assets` directory that is not present in this branch, so those embedded images are not included here.
+
 ### Git Branch Manager 0.md (Git Branch Manager 0.pdf) | 28p | 5 P1/5 P2 | 4,204w (~5,372 tok)
 Entities: GitHub, Git, I'd, Windows, Local, GitHub Desktop, Merge-Gems, PowerShell, Git Branch Manager, Detect, Projects, Python
 Turns: T1 [p.1]: Most of my Github repos have multiple branches and I have a... | T2 [p.6]: Which would be better a python script or a Powershell script?... | T3 [p.9]: Could we also do the reverse of this where we can push the... | T4 [p.12]: Could we make the syncing automatic where if we make 1 or a... | T5 [p.17]: What other things and features could we add to this tool next?...

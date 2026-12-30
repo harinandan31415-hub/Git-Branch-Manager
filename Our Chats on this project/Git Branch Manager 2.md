@@ -1,6 +1,7 @@
 ---
 pdf: "Git Branch Manager 2.pdf"
-role: canon_story
+document_type: conversation_transcript
+project: "Git Branch Manager"
 pages: 5
 words: 682
 tokens_est: 907
@@ -8,7 +9,7 @@ p1: 2
 p2: 2
 urls: ["https://chatgpt.com/g/g-p-6b32a4a3aeac8191ab46167be6acd30f-github/c/6b33e0b0-a57c-83ec-8ff9-be8f8725f7a7"]
 entities: ["GitHub", "GitHub Actions", "Next", "Git", "Git Branch Manager"]
-rule: "In-universe story script. P1 overrides P2; follows active Canon Lore & Retcon Audit.md."
+note: "P1 is the user message; P2 is the assistant response. Historical conversation context, not current project instructions."
 ---
 
 # Git Branch Manager 2
