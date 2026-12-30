@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -126,6 +127,63 @@ class RepositoryDiagnosticsTests(unittest.TestCase):
         finding = next(item for item in report.diagnostics
                        if item.code is DiagnosticCode.DIVERGED_HISTORY)
         self.assertNotIn("conflict", finding.message.casefold())
+
+    def test_unmerged_index_conflict_is_distinct_from_divergence(self) -> None:
+        # Create independent commits which both modify the same tracked file.
+        (self.repository / "README.md").write_text("local version\n", encoding="utf-8")
+        git(self.repository, "add", "README.md")
+        git(self.repository, "commit", "-m", "local conflicting change")
+        local_head = git(self.repository, "rev-parse", "HEAD")
+
+        peer = self.base / "peer-conflict"
+        git(self.base, "clone", str(self.remote), str(peer))
+        git(peer, "config", "user.name", "Peer")
+        git(peer, "config", "user.email", "peer@example.invalid")
+        (peer / "README.md").write_text("remote version\n", encoding="utf-8")
+        git(peer, "add", "README.md")
+        git(peer, "commit", "-m", "remote conflicting change")
+        git(peer, "push", "origin", "main")
+        git(self.repository, "fetch", "origin")
+
+        merge = subprocess.run(
+            ["git", "merge", "--no-edit", "origin/main"],
+            cwd=self.repository,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+        self.assertNotEqual(merge.returncode, 0, "the fixture must produce a real merge conflict")
+        self.assertIn("<<<<<<<", (self.repository / "README.md").read_text(encoding="utf-8"))
+        before = {
+            "head": git(self.repository, "rev-parse", "HEAD"),
+            "refs": git(self.repository, "for-each-ref", "--format=%(refname)%00%(objectname)"),
+            "unmerged": git(self.repository, "ls-files", "-u"),
+            "status": git(self.repository, "status", "--porcelain=v1", "--untracked-files=all"),
+        }
+        self.assertEqual(before["head"], local_head)
+        self.assertTrue(before["unmerged"])
+
+        report = self.report()
+
+        self.assertIn(DiagnosticCode.WORKTREE_CONFLICTED, self.codes(report))
+        self.assertIn(DiagnosticCode.DIVERGED_HISTORY, self.codes(report))
+        self.assertEqual(report.health, RepositoryHealth.BLOCKED)
+        conflict = next(item for item in report.diagnostics
+                        if item.code is DiagnosticCode.WORKTREE_CONFLICTED)
+        self.assertEqual(conflict.severity, DiagnosticSeverity.ERROR)
+        self.assertIn("unresolved merge-conflict", conflict.message)
+        divergence = next(item for item in report.diagnostics
+                          if item.code is DiagnosticCode.DIVERGED_HISTORY)
+        self.assertNotIn("merge conflict", divergence.message.casefold())
+
+        after = {
+            "head": git(self.repository, "rev-parse", "HEAD"),
+            "refs": git(self.repository, "for-each-ref", "--format=%(refname)%00%(objectname)"),
+            "unmerged": git(self.repository, "ls-files", "-u"),
+            "status": git(self.repository, "status", "--porcelain=v1", "--untracked-files=all"),
+        }
+        self.assertEqual(before, after, "diagnostics must not alter an existing merge conflict")
 
     def test_unattached_branch_is_informational(self) -> None:
         git(self.repository, "branch", "feature/unattached")

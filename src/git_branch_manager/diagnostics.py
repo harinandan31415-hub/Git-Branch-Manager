@@ -50,6 +50,7 @@ class DiagnosticCode(str, Enum):
     WORKTREE_DETACHED = "worktree_detached"
     WORKTREE_BARE = "worktree_bare"
     WORKTREE_DIRTY = "worktree_dirty"
+    WORKTREE_CONFLICTED = "worktree_conflicted"
     UPSTREAM_NOT_CONFIGURED = "upstream_not_configured"
     UPSTREAM_REMOTE_MISSING = "upstream_remote_missing"
     UPSTREAM_TRACKING_REF_MISSING = "upstream_tracking_ref_missing"
@@ -240,6 +241,13 @@ class RepositoryDiagnosticsService:
                     repository, DiagnosticCode.WORKTREE_DIRTY, DiagnosticSeverity.WARNING,
                     "Uncommitted or untracked changes are present; automatic synchronization must remain paused.",
                     "Review and commit or otherwise handle the changes using your normal Git workflow.",
+                    **common,
+                ))
+            if item.conflicted:
+                records.append(self._record(
+                    repository, DiagnosticCode.WORKTREE_CONFLICTED, DiagnosticSeverity.ERROR,
+                    "Git reports unresolved merge-conflict entries in the index.",
+                    "Resolve the conflicts manually in GitHub Desktop or your normal Git workflow; Git Branch Manager will not merge or resolve them automatically.",
                     **common,
                 ))
 

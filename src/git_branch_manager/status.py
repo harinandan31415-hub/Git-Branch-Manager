@@ -55,6 +55,7 @@ class WorktreeStatus:
     upstream_availability: UpstreamAvailability = UpstreamAvailability.NOT_CONFIGURED
     configured_remote: str | None = None
     configured_upstream_ref: str | None = None
+    conflicted: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -181,6 +182,7 @@ class RepositoryStatusService:
         if worktree.bare:
             return WorktreeStatus(
                 worktree, None, None, None, None, head=head,
+                conflicted=conflicted,
                 upstream_availability=UpstreamAvailability.NOT_APPLICABLE,
             )
 
@@ -199,12 +201,16 @@ class RepositoryStatusService:
                 error=_git_diagnostic(status_result.stderr, status_result.stdout, status_result.returncode),
                 head=head,
             )
-        dirty = bool(status_result.stdout)
+        status_lines = status_result.stdout.splitlines()
+        dirty = bool(status_lines)
+        unmerged_statuses = {"DD", "AU", "UD", "UA", "DU", "AA", "UU"}
+        conflicted = any(len(line) >= 2 and line[:2] in unmerged_statuses for line in status_lines)
 
         # Detached HEAD has no branch-specific upstream to compare.
         if worktree.detached or worktree.branch is None:
             return WorktreeStatus(
                 worktree, dirty, None, None, None, head=head,
+                conflicted=conflicted,
                 upstream_availability=UpstreamAvailability.NOT_APPLICABLE,
             )
 
@@ -217,6 +223,7 @@ class RepositoryStatusService:
         if remote is None and merge_ref is None:
             return WorktreeStatus(
                 worktree, dirty, None, None, None, head=head,
+                conflicted=conflicted,
                 upstream_availability=UpstreamAvailability.NOT_CONFIGURED,
             )
         if not remote or not merge_ref:
@@ -224,6 +231,7 @@ class RepositoryStatusService:
                 worktree, dirty, None, None, None,
                 error="Git branch tracking configuration is incomplete.",
                 head=head,
+                conflicted=conflicted,
                 upstream_availability=UpstreamAvailability.RESOLUTION_ERROR,
                 configured_remote=remote,
                 configured_upstream_ref=target_ref,
@@ -232,6 +240,7 @@ class RepositoryStatusService:
             label = target_ref.removeprefix("refs/remotes/") if target_ref else merge_ref
             return WorktreeStatus(
                 worktree, dirty, label, None, None, head=head,
+                conflicted=conflicted,
                 upstream_availability=UpstreamAvailability.REMOTE_MISSING,
                 configured_remote=remote,
                 configured_upstream_ref=target_ref,
@@ -239,6 +248,7 @@ class RepositoryStatusService:
         if target_ref is None:
             return WorktreeStatus(
                 worktree, dirty, None, None, None, head=head,
+                conflicted=conflicted,
                 upstream_availability=UpstreamAvailability.TRACKING_REF_UNMAPPED,
                 configured_remote=remote,
             )
@@ -246,6 +256,7 @@ class RepositoryStatusService:
         if target_ref not in cached_refs:
             return WorktreeStatus(
                 worktree, dirty, upstream, None, None, head=head,
+                conflicted=conflicted,
                 upstream_availability=UpstreamAvailability.TRACKING_REF_MISSING,
                 configured_remote=remote,
                 configured_upstream_ref=target_ref,
@@ -256,6 +267,7 @@ class RepositoryStatusService:
                 worktree, dirty, upstream, None, None,
                 error="Git did not report a full commit ID for the worktree HEAD.",
                 head=head,
+                conflicted=conflicted,
                 upstream_availability=UpstreamAvailability.RESOLUTION_ERROR,
                 configured_remote=remote,
                 configured_upstream_ref=target_ref,
@@ -285,6 +297,7 @@ class RepositoryStatusService:
                 worktree, dirty, upstream, None, None,
                 error=f"Could not resolve the cached upstream commit: {detail}",
                 head=head,
+                conflicted=conflicted,
                 upstream_availability=UpstreamAvailability.RESOLUTION_ERROR,
                 configured_remote=remote,
                 configured_upstream_ref=target_ref,
@@ -302,6 +315,7 @@ class RepositoryStatusService:
             return WorktreeStatus(
                 worktree, dirty, upstream, None, None, error=str(exc),
                 head=head, upstream_head=upstream_head,
+                conflicted=conflicted,
                 upstream_availability=UpstreamAvailability.RESOLUTION_ERROR,
                 configured_remote=remote, configured_upstream_ref=target_ref,
             )
@@ -311,6 +325,7 @@ class RepositoryStatusService:
                 worktree, dirty, upstream, None, None,
                 error=_git_diagnostic(counts_result.stderr, counts_result.stdout, counts_result.returncode),
                 head=head, upstream_head=upstream_head,
+                conflicted=conflicted,
                 upstream_availability=UpstreamAvailability.RESOLUTION_ERROR,
                 configured_remote=remote, configured_upstream_ref=target_ref,
             )
@@ -320,6 +335,7 @@ class RepositoryStatusService:
                 worktree, dirty, upstream, None, None,
                 error=f"Git returned unexpected ahead/behind counts: {counts_result.stdout.strip()!r}",
                 head=head, upstream_head=upstream_head,
+                conflicted=conflicted,
                 upstream_availability=UpstreamAvailability.RESOLUTION_ERROR,
                 configured_remote=remote, configured_upstream_ref=target_ref,
             )
@@ -337,6 +353,7 @@ class RepositoryStatusService:
                 return WorktreeStatus(
                     worktree, dirty, upstream, ahead, behind, error=str(exc),
                     head=head, upstream_head=upstream_head,
+                    conflicted=conflicted,
                     upstream_availability=UpstreamAvailability.RESOLUTION_ERROR,
                     configured_remote=remote, configured_upstream_ref=target_ref,
                 )
@@ -349,6 +366,7 @@ class RepositoryStatusService:
                     worktree, dirty, upstream, ahead, behind,
                     error=_git_diagnostic(ancestry_result.stderr, ancestry_result.stdout, ancestry_result.returncode),
                     head=head, upstream_head=upstream_head,
+                    conflicted=conflicted,
                     upstream_availability=UpstreamAvailability.RESOLUTION_ERROR,
                     configured_remote=remote, configured_upstream_ref=target_ref,
                 )
@@ -356,6 +374,7 @@ class RepositoryStatusService:
         return WorktreeStatus(
             worktree, dirty, upstream, ahead, behind, fast_forward_safe,
             head=head, upstream_head=upstream_head,
+            conflicted=conflicted,
             upstream_availability=UpstreamAvailability.AVAILABLE,
             configured_remote=remote,
             configured_upstream_ref=target_ref,

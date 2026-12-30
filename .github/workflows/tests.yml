@@ -30,5 +30,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Install package
         run: python -m pip install .
+      - name: Compile source and tests
+        run: python -m compileall -q src tests
       - name: Run tests
         run: python -m unittest discover -v
