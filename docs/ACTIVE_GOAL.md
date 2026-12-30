@@ -15,7 +15,7 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 - [x] **Read-only status and sync preview:** Enumerate registered worktrees; report dirty state, upstream and local ahead/behind counts; verify fast-forward ancestry; and create a deterministic non-mutating preview. The service uses cached refs only and does not fetch, push, pull or edit worktree state.
 - [x] **Single-worktree guarded sync execution:** Explicitly refresh one configured upstream, revalidate the approved action under a cross-process branch lock, push the reviewed commit normally or fast-forward with `--ff-only`, and refuse unsafe/stale states. This does not complete bulk synchronization.
 - [x] **Branch/worktree management:** Discover local and cached remote branches; report full refs, commit IDs, upstreams and exact worktree paths; separately inspect advertised remote heads; surface new/updated/no-longer-advertised branches and cautious possible-rename hints; preview and create a worktree from an exact cached remote-tracking object ID; and report prunable, missing, non-directory, detached, locked and unattached-branch states for review. No automatic cleanup/delete/prune behavior exists. Windows validation on 2026-12-30: lifecycle-review tests **6 passed in 16.00s**; full suite **127 passed, 1 skipped, 9 subtests passed in 497.33s**; `python -m compileall -q src tests` succeeded. The sole skip is `tests/test_registry.py:114`, where Windows denied directory-symlink creation with `WinError 1314`.
-- [ ] **Safe bulk operations:** Provide previewable fetch, status, safe update and push operations across selected/all repositories and branches, with per-branch results. Never force-push, silently overwrite uncommitted work or overwrite remote commits.
+- [ ] **Safe bulk operations:** Provide previewable fetch, status, safe update and push operations across selected/all repositories and branches, with per-branch results. The first selected push/fast-forward + fetch-only + journal/recovery slice is implemented. A new commit-bound approval contract now records local HEAD and cached upstream commit IDs in each preview, requires them for writes, revalidates both before and after fetch (even when the action label remains unchanged), and journals them for audit. Regression coverage for stale local HEAD, changed/rewound upstream, status IDs and bulk journal binding is committed; Windows/full-suite validation of this new contract is pending. Never force-push, silently overwrite uncommitted work or overwrite remote commits.
 - [ ] **Useful status and diagnostics:** Report dirty/clean state, ahead/behind counts, divergence, conflicts, stale/orphaned worktrees, missing remotes and actionable error reasons.
 - [ ] **Configurable synchronization modes:** Support manual mode, push-after-manual-commit mode and full-auto mode. Full-auto must batch distinct changed files using configurable quiet/debounce periods and thresholds before creating a commit and pushing; it must not commit each raw filesystem notification independently.
 - [ ] **Event-driven local detection:** Use filesystem notifications and Git commit events/hooks. Normal operation must not continuously or recursively scan all project files. Exclusions, duplicate-event handling, self-event suppression and watcher-overflow recovery must be tested.
@@ -75,7 +75,7 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 - [ ] Architecture and safety contract refined into an implementation-ready design.
 - [x] First Git/worktree foundation implemented and tested locally: 31 unit/integration tests passed on Python 3.13.5 + Git 2.47.3; package wheel built.
 - [x] SQLite repository registry core implemented and tested: explicit registration, persistence, linked-worktree deduplication, bounded discovery, symlink avoidance and metadata-only unregister. Total local suite at that earlier checkpoint: 45 passing tests with ResourceWarning treated as an error; package wheel rebuilt.
-- [ ] Safe bulk operations — first vertical slice implemented: durable SQLite batch/item journal, selected push/fast-forward execution, separate fetch-only batch path and conservative interruption recovery. User-reported Windows validation has passed; the broader milestone remains open for stronger end-to-end coverage, multi-repository selection/diagnostics and full release validation.
+- [ ] Safe bulk operations — first vertical slice implemented: durable SQLite batch/item journal, selected push/fast-forward execution, separate fetch-only batch path and conservative interruption recovery. Commit-bound approval enhancement is now implemented: previews carry exact local/upstream commit IDs; sync and bulk execution require/revalidate them; the journal records them; and regression tests cover stale local/upstream commits. The code/test changes are committed but have not yet been run on Windows. Keep this milestone open for that validation and stronger end-to-end coverage, multi-repository selection/diagnostics and release readiness.
 - [x] Branch/worktree management — cached inventory, live advertised-branch comparison, reviewed exact-OID remote worktree creation and read-only lifecycle review are implemented. Latest full Windows suite: 127 passed, 1 environment-limited skip, 9 subtests; compileall succeeded. No deletion/pruning API is present.
 - [x] Read-only lifecycle review projection — implemented in `src/git_branch_manager/lifecycle_review.py`, publicly exported, with six focused Git-backed tests. User-reported Windows focused result: **6 passed in 16.00s**; full suite: **127 passed, 1 skipped, 9 subtests passed in 497.33s**. Compileall succeeded. The skip is the existing directory-symlink permission limitation (`WinError 1314`).
 
@@ -83,26 +83,43 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 
 - Repository: **harinandan31415-hub/Git-Branch-Manager**.
 - Active branch: **development**; preserve `main` as the read-only conversation-archive branch.
-- Latest verified `development` HEAD: **d3497d2d3d9ae07976b4f0ea436ee7e081f7f30abc83ceb81ed1d8acc433b3f1**.
+- Latest verified `development` HEAD before the continuity updates: **230f36df1b679cfa945a7ade3f9a121eaebf7bad416abe85f263f8c3ae268698**.
 - Latest verified `main` HEAD: **46bf6a6229d3171943f8e913aea9b216ad2886558502ed16f5db823dfceb4586**; unchanged.
-- Branch/worktree management is now complete against its current scope: inventory, remote advertised-head review, exact-cached-OID worktree creation, and non-mutating lifecycle review. Cleanup remains review-only; no prune/delete API exists.
-- Latest user-reported Windows validation against `development` HEAD `d3497d2...`:
-  - `pytest -q tests/test_lifecycle_review.py`: **6 passed in 16.00s**.
-  - `pytest -q`: **127 passed, 1 skipped, 9 subtests passed in 497.33s**.
-  - `python -m compileall -q src tests`: succeeded.
-  - The only skip is `tests/test_registry.py:114`: Windows denied directory-symlink creation with `WinError 1314`. No test failures remain in this run.
-- The recursion fix in test-only commit `ec06e032e68f7d21e143821433e7304cac3ac01c621c2364648c97f9609e7329` precomputes normalized path identity before patching `Path.stat()`; it does not call `samefile()` inside the patched method.
-- No open PRs were found. The last checked combined status and push-workflow results for `d3497d2...` were empty; that is not hosted CI evidence. GitHub Actions usage remains exhausted; do not trigger or rerun workflows.
-- New safety-audit finding for the next slice: `SyncCoordinator.execute()` rechecks that the refreshed plan still says PUSH or FAST_FORWARD, and the bulk API binds branch/upstream names, but `SyncPlanItem` currently does not carry the exact local HEAD and upstream object IDs. Therefore, an approved action can remain the same after either side advances, allowing execution to target a newer commit than the one shown in the original preview. Harden the approval contract by capturing both commit IDs in the read-only status/plan, requiring them for push/fast-forward execution, comparing them before and after the explicit fetch, and passing them through bulk execution. Do not implement a test-only weakening or accept action-name equality as sufficient.
-- Overall goal remains ACTIVE; bulk-sync expansion, event-driven local/remote processing, desktop UI, Windows installation and release readiness remain incomplete.
+- Branch/worktree management is complete against its current scope: cached inventory, remote advertised-head review, reviewed exact-cached-OID worktree creation and non-mutating lifecycle review. Cleanup remains review-only; no prune/delete API exists.
+- Latest confirmed user-reported Windows validation **before the commit-bound approval changes** (development HEAD `d3497d2...`): lifecycle tests **6 passed in 16.00s**; full suite **127 passed, 1 skipped, 9 subtests passed in 497.33s**; `python -m compileall -q src tests` succeeded. The only skip is `tests/test_registry.py:114`, the Windows directory-symlink privilege limitation (`WinError 1314`). This is the baseline, not validation of the newer commits below.
+- Commit-bound synchronization approval code and tests are committed on `development`:
+  - Status/preview commit IDs: `f2d2c1c756b7c09c49c03ab047f7b210f3466c213c65a9f85cb381fcb281745b`.
+  - SyncCoordinator exact-pair validation: `f03e1a7332834575164b77fca049d832c5778f9b11e4d6c3864c5564906e89db`, with exact branch/upstream identity tightening: `2ab88ec185266272ede805c5d522dfff51658964a700a361d306f5adc42a7770`.
+  - Bulk journal and dispatch binding: `9257e7e9be149a6783b267ffd2604eae31a8651ec1167625ffae7c5c53ad411c`, corrected so fetch-only does not receive sync-only commit arguments and the sync path does: `04860779a51cffb8ea002b710b6aa44a023d92e4a5ae862791d40b04ada2b98f`.
+  - Stale local/upstream regression tests and exact status-preview tests: `fd0cac5f413a460444f8d4cff4117e86c44cef2020126ebe9b12135309235411`, `ee3111df2fbce9b20a3e03594f50b51728c532e972bcbf183bcb71e890e9753b`; bulk identity propagation and journal assertions: `1b0453cbdd2953c56fbbc6867ac8613c2ed33699b4109908ddade25e648b0d82`, `710be1bbcfd6524c098a58f99ad4492adac0afd1d4412313f39c3a48614f6501`.
+  - Architecture contract update: `230f36df1b679cfa945a7ade3f9a121eaebf7bad416abe85f263f8c3ae268698`.
+- New safety property: approval is bound to both the previewed local HEAD and cached upstream commit ID, not just branch/upstream names or the action label. Execution rejects either ID changing before fetch or after fetch; push names the previewed local commit explicitly, and fast-forward uses the previewed upstream commit only. The normal non-force push and `--ff-only` protections remain.
+- Regression scenarios include local HEAD movement after preview; remote branch rewind where the plan would still classify as PUSH; status/plan preserving exact IDs; bulk execution passing both IDs; and journaling both IDs.
+- **The commit-bound sync changes have not yet been run on Windows.** The prior 127-pass result must not be attributed to this newer code. User rerun is the next validation gate.
+- No open PRs were found at the last live check. Empty combined status/Actions results are not passing CI. GitHub Actions usage remains exhausted; do not trigger or rerun workflows. FileSystem MCP remains prohibited and unused.
+- Overall goal remains ACTIVE; full bulk-sync coverage, event-driven local/remote processing, desktop UI, Windows installation and release readiness remain incomplete.
 
 ## Next Action
 
-Implement **commit-bound synchronization approvals**:
-1. Add local HEAD and cached upstream HEAD object IDs to `WorktreeStatus` and immutable `SyncPlanItem`.
-2. Require callers to pass the exact previewed IDs to `SyncCoordinator.execute()`; reject a moved local HEAD or a changed upstream tip before performing push/fast-forward.
-3. After the one-branch fetch, reject if the advertised tracking ref advanced beyond the previewed upstream commit, even when the action classification remains unchanged.
-4. Carry both identities through `BulkSyncCoordinator` and the SQLite operation journal.
-5. Add Git-backed tests for a local commit added after preview, a cached remote commit changed after preview, and a remote tip that advances during execution. Preserve normal non-force push and fast-forward-only behaviour.
-6. Keep the test suite green; request the user's Windows rerun for the focused sync/bulk tests and full suite. Do not trigger GitHub Actions while usage is exhausted.
+Validate the commit-bound synchronization approval slice on Windows:
+
+1. In GitHub Desktop, select **Git Branch Manager**, confirm **development**, click **Fetch origin**, then **Pull origin**. Verify the latest implementation and documentation commits are present.
+2. Run the focused status, sync and bulk tests:
+   ```powershell
+   .\.venv\Scripts\python.exe -W error::ResourceWarning -m pytest -q tests/test_status.py tests/test_sync.py tests/test_bulk_sync.py
+   ```
+3. If those pass, run the full suite:
+   ```powershell
+   .\.venv\Scripts\python.exe -W error::ResourceWarning -m pytest -q
+   ```
+4. Run compilation:
+   ```powershell
+   .\.venv\Scripts\python.exe -m compileall -q src tests
+   ```
+5. Report exact results. Pay attention to:
+   - local HEAD changed after preview is rejected before fetch;
+   - cached upstream changed/rewound after preview is rejected even if action remains PUSH;
+   - fetch-only still works on dirty worktrees and receives no write-approval arguments;
+   - bulk push/fast-forward receives the previewed IDs and the journal stores both.
+6. Do not mark the bulk slice complete until these tests and Windows validation pass. Do not trigger GitHub Actions while usage is exhausted.
 
