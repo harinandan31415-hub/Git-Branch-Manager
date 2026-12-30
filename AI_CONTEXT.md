@@ -60,21 +60,16 @@ Do not select libraries or infrastructure solely because they appear in an earli
 - Use GitHub Desktop as the normal GUI workflow. The user should not have to type Git commands.
 - Never report tests, CI, Windows compatibility, packaging or GitHub Desktop integration as verified unless the corresponding evidence exists.
 
-## Project conversation archive — mandatory on every resume
+## Project conversation archive — resume reference
 
-- At the beginning of **every** new or resumed Git Branch Manager session, inspect the current tree of `main/Our Chats on this project/` and read **every** existing per-session transcript named `Git Branch Manager N.md`, in chronological order. Re-enumerate the folder every time so newly uploaded conversations are not missed. Do not rely only on the latest transcript, a remembered summary, or the previous handoff.
-- Read the transcript files themselves. In the current archive, `00_ALL_PROMPTS_MASTER_INDEX.md` is labelled as an unrelated story-world index and is not a reliable Git Branch Manager requirements summary; do not use that file's unrelated metadata as project direction.
-- Distinguish user-authored requests/decisions from assistant-generated suggestions in the transcripts. A suggestion is not a user requirement unless the user explicitly accepted it or it was subsequently recorded in the project's current documentation/code.
-- Use the archive to recover intent, rationale, preferences and decisions. Then verify live repository state and reconcile historical notes against current `AI_CONTEXT.md`, `docs/ACTIVE_GOAL.md`, `docs/SESSION_HANDOFF.md`, source code and current user instructions.
-- Treat the archive on `main` as read-only reference material. Never merge it into `development` merely to read it, and never edit the archive branch as part of project development.
-
-## Tool and validation availability
-
-- **GitHub Actions usage is exhausted.** Do not trigger, rerun or deliberately queue hosted workflows until the user explicitly says the allowance is available again. Keep the workflow configuration intact. Use `[skip ci]` on commits while the restriction remains in force, and report hosted CI as unavailable/unverified.
-- **FileSystem MCP is a custom MCP that is still in development and is not ready to use. Do not call it or rely on it** for repository access, local editing, checkout inspection or test execution unless the user later explicitly confirms that it is ready.
-- Use the connected GitHub capabilities for live repository inspection and permitted changes. For local tests/builds, use a separate, supported execution route with an exact checkout or a byte-verified source snapshot. A manually reconstructed or partial workspace is supplementary evidence only.
-- If no reliable local execution route is available, do not claim tests, compilation, packaging or Windows checks passed; leave the affected criteria open and defer code changes that cannot be meaningfully validated. Documentation-only updates and read-only code review may continue.
-- Do not confuse an empty Actions/status result with a passing CI run.
+- At the beginning of every new or resumed session, re-enumerate `main/Our Chats on this project/` so newly uploaded archive files are noticed.
+- The two primary historical references are:
+  1. `00_ALL_PROMPTS_MASTER_INDEX.md` — read this as the compact navigation/index for the archived project conversations.
+  2. `Git Branch Manager 0.md` — read this for the original project request, foundational requirements, preferences and design discussion.
+- The later `Git Branch Manager N.md` files are mainly continuation prompts/checkpoints. Do not read every later transcript in full by default. Consult a particular one only when its indexed entry, a gap in the current repository documents, or an unresolved historical detail makes it relevant. A newly added later transcript should be checked for whether it contains a substantive new decision; read it fully when needed.
+- Treat `AI_CONTEXT.md`, `docs/ACTIVE_GOAL.md`, `docs/SESSION_HANDOFF.md`, the live source tree and current user instructions as the operational/current source of truth. Use the archive to recover original intent and trace decisions, not to override newer explicit instructions or verified implementation state.
+- Distinguish user-authored requests/decisions from assistant-generated proposals in the transcripts. An assistant suggestion is not a user requirement unless the user accepted it or it was subsequently captured in current project documentation/code.
+- Keep `main` read-only as the archive branch. Never merge it into `development` just to read historical material and never make project implementation/context commits on `main`.
 
 ## Working style
 
