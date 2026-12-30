@@ -263,3 +263,42 @@ This is a separate, user-reviewed write operation. It must not be triggered auto
 - Source implementation commit: \`f54ceaa8f9eeb6fda16583fe760ab74614a774cda08b2b1ae837f4a7c83726bc\`; export commit: \`37805bb24141d790e0500f216893eb3a50225329d0836964af165874e2ab8b62\`; final focused test commit: \`d96b9d3c2ed1ae8c6146360a32cc8161c76e71af17b6d069d4750e0b53e72105\`.
 - Twelve new Git-backed tests pass in an isolated byte-verified snapshot. User-reported Windows validation after correction commit `83899510aac6900a92d7b405a98740d38217ce14cc31dd88743b08654c1e57b0`: focused creation suite **12 passed in 94.57s**; combined remote suites **22 passed, 5 subtests passed in 143.89s**; full suite **121 passed, 1 skipped, 9 subtests passed in 427.99s**; `python -m compileall -q src tests` completed successfully.
 - The earlier isolated snapshot used a minimal package import shim, not the complete package tree; it was not full-project evidence. The later full-suite Windows run supersedes that validation gap for the current committed repository. The one skipped test is `tests/test_registry.py:114`, because the Windows account lacks permission to create a directory symlink (`WinError 1314`). No production source change was needed for the path-assertion correction.
+
+## Read-only lifecycle review projection — implementation contract
+
+The lifecycle review is a separate, non-mutating projection over one completed `BranchInventory` snapshot. It must not duplicate branch/worktree discovery or invoke remote inspection. Its purpose is to make unusual worktree states and unattached local branches understandable without implying that cleanup is approved.
+
+### Result shape
+
+Use immutable, typed result records (proposed names):
+
+- `WorktreeReviewRecord`: retains the original `WorktreeInfo` value intact and carries one or more typed findings. This preserves the exact registered path, HEAD object ID, short branch name, detached/bare/locked/prunable flags, and Git-supplied reason strings.
+- `WorktreeReviewFinding`: carries a finding kind and a reason. Required kinds are `PRUNABLE`, `MISSING_PATH`, `DETACHED` and `LOCKED`. Preserve `prunable_reason` and `locked_reason` byte-for-byte as returned by Git; use a clearly application-authored explanation only for a missing path.
+- `AttachableBranchCandidate`: retains the complete `LocalBranchInfo` value, including its full `refs/heads/...` ref, commit object ID, upstream and empty `worktree_paths`. It is informational only.
+- `WorktreeLifecycleReview`: exposes separate, deterministically ordered tuples for worktree warnings and attachable local-branch candidates. Do not combine warnings and informational candidates into one undifferentiated list.
+
+A worktree may have more than one finding (for example, it may be both prunable and have a missing path); represent all applicable findings on one record rather than duplicating the same worktree. Do not fabricate a branch ref for a detached worktree. If a branch ref is needed for display, associate it only with the exact matching `LocalBranchInfo` from the same inventory snapshot.
+
+### Classification rules
+
+- Add `PRUNABLE` when `WorktreeInfo.prunable_reason` is present, preserving the exact Git-provided reason.
+- Inspect the registered path using filesystem metadata only. A confirmed `FileNotFoundError` means `MISSING_PATH`. Do not turn `PermissionError` or another unexpected I/O failure into a missing-path classification; surface a distinct inspection error or fail the review explicitly.
+- Add `DETACHED` when the worktree is detached, preserving its HEAD object ID and path.
+- Add `LOCKED` when Git reports a lock, preserving the exact lock reason. A lock may be intentional and is not authorization to unlock or remove anything.
+- Keep bare worktrees visible in the source inventory and do not present them as attachable branch worktrees.
+- A local branch is an attachable candidate only when its `LocalBranchInfo.worktree_paths` is empty in this same inventory snapshot. A branch that still has a registered path must not become attachable merely because that path is missing or prunable.
+- Do not infer branch deletion, remote deletion or a safe cleanup action from any finding. No finding authorizes an operation.
+
+### Read-only and determinism requirements
+
+- Build the projection from one `BranchInventory` snapshot; do not call inventory a second time while composing results.
+- Do not run fetch, `ls-remote`, prune, checkout, branch creation/deletion, worktree add/remove/unlock, or filesystem writes.
+- Path inspection is limited to metadata needed to distinguish an existing directory from a missing path. Preserve the original `Path` value; do not normalize or rewrite the displayed path.
+- Sort warning records by the original path's stable case-folded representation with a deterministic tie-breaker; sort candidates by branch name while preserving original spelling.
+- Records are observations, not reservations or a transactionally locked snapshot. The eventual UI must label them as requiring user review and revalidate any future separately designed operation.
+
+### Required Git-backed tests
+
+Cover a normal worktree (no warning), a missing registered path, a prunable worktree with its exact Git reason, a detached worktree with its HEAD preserved, a locked worktree with its lock reason, and an unattached local branch with its full ref/commit/upstream retained. Include a case where a branch is still registered to a missing/prunable worktree and prove it is not emitted as attachable.
+
+For every review test, snapshot and compare refs, HEAD, `git worktree list --porcelain`, index entries and relevant working-tree files before and after. Spy on the Git boundary to prove the review does not fetch, contact a remote, prune, add/remove/unlock worktrees, or create/delete branches. Add a permission-denied path test proving that access failure is not mislabeled as absence.
