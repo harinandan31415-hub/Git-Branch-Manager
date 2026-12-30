@@ -59,14 +59,16 @@ The project is a Windows-first, multi-repository Git/worktree manager with safe 
 
 ## Current state and blockers
 
-- The Git adapter, worktree manager, repository registry, read-only status/planner, guarded single-worktree sync coordinator, selected-item bulk sync, SQLite operation journal, fetch-only path and conservative interrupted-operation recovery are committed.
-- Branch Inventory v1 is now committed at `940bedfc095067986d0aadbc7c3a66b38946857c7ee45f52295758c47188dafa`. It lists local branches and cached remote-tracking refs, configured upstreams, exact worktree paths for checked-out local branches, unattached local branches, symbolic remote HEAD pointers and all current worktree metadata. It is offline/read-only and does not fetch or prune.
-- Live remote advertised-head comparison, reviewed worktree creation from remote-tracking branches, branch/worktree lifecycle review records, event processing, desktop UI and installation are not yet implemented.
-- No active PR exists. At the live check for the code commit, there were no combined status checks or push workflow runs. The user has reported that GitHub Actions usage is exhausted; do not trigger hosted workflows until that changes.
-- Git installation details, minimum supported Git version, UI toolkit, exact batching defaults and remote webhook-relay hosting are not yet validated.
-- The event-driven remote path will need a secure, reachable relay or a verified alternative. Do not claim the no-polling remote synchronization requirement is met by a local-only watcher.
-- The local FileSystem MCP tunnel remains unavailable. Exact Windows checkout, full current suite, compileall, package build and Windows end-to-end validation remain outstanding.
-- `main` remains unchanged at `de8f3d7ec933a0af4fb5374bcee3f82fbef0e5141e64a2e1c84affe68a43a8c7`.
+- The Git adapter, worktree manager, repository registry, read-only status/planner, guarded single-worktree sync coordinator, selected-item bulk sync, SQLite operation journal, fetch-only path, conservative interrupted-operation recovery and Branch Inventory v1 are committed.
+- Latest implementation checkpoint: 940bedfc095067986d0aadbc7c3a66b38946857c7ee45f52295758c47188dafa. Latest test-only fix: 522d6bf2bd66ee66633a29e51954a2e906e444d1714e56daef6838379d65bc47. No application source changed after that validated test checkpoint.
+- User-reported Windows validation is complete for the current code checkpoint: focused regressions 2/2 passed; full suite 99 passed, 1 environment-limited skip (directory symlink unavailable, WinError 1314), 4 subtests passed; compileall succeeded; source distribution and wheel built successfully.
+- Current development HEAD is f5fd41eb263d36eee87b7dbe321d941094d1d8788f2c7d9846acb61272c21c30 (Undo). It reverses the immediately preceding Chat Update commit 8602b9d874cf94c057fdce130e2d16115c98556725ae81f3391626fb5391c5d6, which temporarily added the nine conversation archive files to the wrong branch. The archive files are absent from the current development tree; these two commits made no source changes.
+- The intended conversation archive is on main, now at bdccde84da83e4d16dd2fd9ad67ee3cc5b44ce575fb9431fc09729325daa12fa. It contains the master index and transcripts 0–7. The latest archive cleanup corrected the unrelated Story World/canon labels, preserved transcript bodies, and removed 32 accidentally uploaded generated files from dist/, .egg-info/, and __pycache__/. A fresh tree inspection confirmed no generated artifacts remain.
+- No open pull requests were found. Actions runs 52704164133 and 52704260829, associated with the accidental archive add/remove pushes, ended in failure. No combined status checks were returned. These results are not hosted test evidence. GitHub Actions usage is exhausted; do not trigger or rerun workflows.
+- The read-only remote advertised-head comparison, reviewed remote worktree creation, branch/worktree lifecycle review records, event processing, desktop UI and installation remain unimplemented.
+- Git installation details, minimum supported Git version, UI toolkit, batching defaults and remote webhook-relay hosting are not yet validated.
+- The event-driven remote path still needs a secure, reachable relay or verified alternative; a local filesystem watcher alone does not satisfy no-polling remote synchronization.
+- FileSystem MCP remains unavailable and has not been used. Windows end-to-end validation of the eventual desktop application remains outstanding.
 
 ## Validation performed
 
@@ -323,4 +325,4 @@ Implement the separate read-only remote advertised-branch inspection, following 
 Do not trigger GitHub Actions while usage is exhausted. Do not use FileSystem MCP. Keep the overall project goal ACTIVE; the reported Windows tests/build do not complete the full application or Windows end-to-end milestones.
 
 
-- Repository state clarification after the documentation updates: `main` was verified at `9045fb8d32a354fce05062f94506f6dad49de6af7a22d1aeec3c7c6d9596b089` and remains read-only. The validated code/test checkpoint is `522d6bf2bd66ee66633a29e51954a2e906e444d1714e56daef6838379d65bc47`; subsequent commits `de06accf72d4c36c1235f1c5f5df1eb0ca75a939ef74dc8d466ecd451432798e` and `2bc9207e5155b4ed7c1b6485aefe100c5774d49a70b0c49f0c92a5a251a4eaf8` updated project goal/handoff documentation only. No source code changed after the validated test checkpoint.
+- Live repository-state reconciliation — 2026-12-30: development HEAD is f5fd41eb263d36eee87b7dbe321d941094d1d8788f2c7d9846acb61272c21c30; main archive HEAD is bdccde84da83e4d16dd2fd9ad67ee3cc5b44ce575fb9431fc09729325daa12fa. The accidental archive add/remove on development left no archive files there. The main archive now contains the clean index and transcripts 0–7, with 32 generated files removed. User-reported Windows tests remain 99 passed, 1 skipped, 4 subtests passed; Actions are not to be rerun while usage is exhausted.

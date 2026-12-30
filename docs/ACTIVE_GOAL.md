@@ -81,33 +81,32 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 ## Current Checkpoint
 
 - Repository: **harinandan31415-hub/Git-Branch-Manager**
-- Active working branch: **development**; preserve **main** as the read-only conversation-archive branch.
-- Latest validated code/test checkpoint before the documentation-only context updates: **522d6bf2bd66ee66633a29e51954a2e906e444d1714e56daef6838379d65bc47**. The two context updates then advanced `development` through `de06accf72d4c36c1235f1c5f5df1eb0ca75a939ef74dc8d466ecd451432798e` and `2bc9207e5155b4ed7c1b6485aefe100c5774d49a70b0c49f0c92a5a251a4eaf8`.
-- Latest code checkpoint remains **940bedfc095067986d0aadbc7c3a66b38946857c7ee45f52295758c47188dafa**; commits since that checkpoint are documentation-only and test-only. The latest two test commits correct Windows path-alias comparisons in `tests/test_status.py` and `tests/test_sync.py`; no application source code changed.
-- Latest fix commit: **522d6bf2bd66ee66633a29e51954a2e906e444d1714e56daef6838379d65bc47**. The net diff from the prior HEAD contains only two test-file changes.
-- Windows regression verification reported by the user after updating to the fix: the two previously failing tests passed (**2 passed in 7.01s**). The complete suite then passed (**99 passed, 1 skipped, 4 subtests passed in 147.44s**). The one skipped test requires directory-symlink privileges unavailable to the Windows account (`WinError 1314`); it is an environment limitation, not a failing assertion.
-- Python compilation completed successfully with `python -m compileall -q src tests` (no output/errors).
-- Package build completed successfully, producing `git_branch_manager-0.1.0.tar.gz` and `git_branch_manager-0.1.0-py3-none-any.whl`. These results were obtained before the subsequent test-only edits; no application source changed afterward.
-- A diagnostic reproduction confirmed that Git returned a Windows 8.3 short path while the test constructed a long username path. `Path.resolve()` and `os.path.samefile()` identified the same filesystem object. The locked worktree was already correctly classified `REVIEW`; the dirty worktree was already present in the fetch-only preview. Both failures were false-negative test path comparisons, not production sync defects.
-- Current read-only remote advertised-branch inspection contract is documented in `docs/ARCHITECTURE.md`: configured remote name only; `git ls-remote --heads` via `GitRunner`; distinguish successful empty advertisement from errors; classify unchanged/new/updated/no-longer-advertised branches; unique same-tip rename hints only; no fetch, prune, ref mutation, local retargeting or deletion.
-- `main` remains the read-only conversation archive at **9045fb8d32a354fce05062f94506f6dad49de6af7a22d1aeec3c7c6d9596b089**. No pull requests are open. The current HEAD has no combined status checks and no push-event workflow runs; these empty results are not CI passes. GitHub Actions remains disabled per the user's usage restriction.
+- Active working branch: **development**. **main** remains the conversation-archive branch; do not place implementation or project-context commits there.
+- Current development HEAD: **f5fd41eb263d36eee87b7dbe321d941094d1d8788f2c7d9846acb61272c21c30** (Undo). Its parent **8602b9d874cf94c057fdce130e2d16115c98556725ae81f3391626fb5391c5d6** (Chat Update) temporarily added the nine archive files to development; the Undo commit removed them. The current development root has no archive folder, and neither commit changed application source.
+- Latest implementation checkpoint: **940bedfc095067986d0aadbc7c3a66b38946857c7ee45f52295758c47188dafa** (read-only local/cached remote branch inventory). Latest test-only fix: **522d6bf2bd66ee66633a29e51954a2e906e444d1714e56daef6838379d65bc47**; later development commits are documentation-only or archive add/remove operations. No application source changed after the validated test checkpoint.
+- User-reported Windows regression results: focused tests **2 passed in 7.01s**; full suite **99 passed, 1 skipped, 4 subtests passed in 147.44s**. The one skip is the directory-symlink privilege limitation (WinError 1314), not a failing assertion.
+- User-reported python -m compileall -q src tests completed successfully. Both the source distribution and wheel built successfully. These validations preceded no later application-source changes.
+- main archive HEAD: **bdccde84da83e4d16dd2fd9ad67ee3cc5b44ce575fb9431fc09729325daa12fa**. It contains 00_ALL_PROMPTS_MASTER_INDEX.md and transcripts Git Branch Manager 0.md through Git Branch Manager 7.md. The archive cleanup commit corrected the imported Story World/canon metadata, preserved the transcript bodies, and removed **32** generated build/cache files accidentally added by the latest upload (dist/, .egg-info/, and __pycache__/). A follow-up tree inspection confirmed no generated artifacts remain.
+- No open pull requests were found. GitHub Actions runs **52704164133** (commit 8602b9d…) and **52704260829** (commit f5fd41e…) ended in failure after the accidental archive add/remove pushes. No combined status checks were returned. These are not passing CI evidence; Actions usage remains exhausted, so do not trigger or rerun workflows.
 - FileSystem MCP remains unavailable by explicit project instruction and has not been used.
 
 ## Next Action
 
-Implement the documented **read-only remote advertised-branch inspection** as a separate slice from cached `inventory_branches()`.
+Implement the documented **read-only remote advertised-branch inspection** as a separate slice from cached inventory_branches().
 
-1. Inspect the current `GitRunner`, `WorktreeManager` API and branch inventory types before editing.
+1. Inspect the current GitRunner, WorktreeManager API and branch inventory types before editing.
 2. Add a typed result model that preserves the selected configured remote, advertised refs, cached comparison refs and classification records.
-3. Resolve and validate a configured remote **name** before running `git ls-remote --heads <remote-name>` through `GitRunner`; do not accept arbitrary URLs or invoke shell/subprocess directly.
-4. Parse and validate the entire response atomically. Distinguish a successful empty advertisement from authentication, transport and timeout failures; never return partial results on malformed output.
+3. Resolve and validate a configured remote **name** before running git ls-remote --heads <remote-name> through GitRunner; do not accept arbitrary URLs or invoke shell/subprocess directly.
+4. Parse and validate the entire response atomically. Distinguish successful empty output from authentication, transport and timeout failures; never return partial results on malformed output.
 5. Compare to cached remote-tracking refs without fetching or mutating any refs. Classify unchanged, new, updated and no-longer-advertised branches. Generate possible rename hints only for unique same-remote/same-tip pairs, clearly marked for review.
 6. Add deterministic tests using temporary local bare remotes for all classifications, empty remote, error/timeout/malformed/duplicate records, nested branch names, multiple remotes and ref/HEAD/index/worktree immutability.
 7. Keep branch deletion, pruning, retargeting and worktree creation out of this slice. Record exact validation evidence. Do not trigger GitHub Actions while usage is exhausted.
 
-The recent Windows suite validates the current test checkpoint; it does not complete the broader bulk, branch/worktree, Windows end-to-end or release-readiness criteria. Keep the overall goal ACTIVE.
+The Windows suite validates the current code/test checkpoint; it does not complete the broader bulk, branch/worktree, Windows end-to-end or release-readiness criteria. Keep the overall goal ACTIVE.
  
 ## Change History
+
+- 2026-12-30 — Reconciled live repository state after archive upload cleanup: development is at f5fd41eb263d36eee87b7dbe321d941094d1d8788f2c7d9846acb61272c21c30; the temporary archive add/remove commits did not change source. main is at bdccde84da83e4d16dd2fd9ad67ee3cc5b44ce575fb9431fc09729325daa12fa after removing 32 accidental generated artifacts and correcting archive metadata. Windows suite remains 99 passed, 1 environment-limited skip, 4 subtests passed; hosted CI remains unavailable/unverified. Next: read-only remote advertised-branch inspection.
 
 - 2026-12-30 — Windows local validation of the test-only fix commit `522d6bf2bd66ee66633a29e51954a2e906e444d1714e56daef6838379d65bc47`: focused regressions 2/2 passed; complete suite 99 passed and 1 skipped because Windows denied directory-symlink creation (`WinError 1314`); `compileall` succeeded; sdist and wheel built successfully. Both test fixes use filesystem identity comparisons for Windows short/long path aliases. No application source changed in the fix commits. GitHub Actions not run; no PR open. Next: implement the separately documented read-only remote advertised-branch inspection.
 
