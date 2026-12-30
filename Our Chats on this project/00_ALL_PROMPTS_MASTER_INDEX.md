@@ -1,9 +1,9 @@
 ---
-indexed_pdfs: 5
+indexed_pdfs: 6
 canon_lore_files: 0
-canon_story_files: 5
+canon_story_files: 6
 craft_guide_files: 0
-total_p1_prompts: 13
+total_p1_prompts: 15
 rule: "Compact routing map to verbatim .md transcripts. P1=Authoritative Canon, P2=Subordinate AI Elaboration. Higher-numbered Canon Lore supersedes lower on conflicts; cross-check Retcon Audit.md. Craft Guides are non-canon."
 ---
 
@@ -29,3 +29,7 @@ Turns: T1 [p.1]: Workflow Manager Lets continue development of Git Branch W... |
 ### Git Branch Manager 4.md (Git Branch Manager 4.pdf) | 5p | 2 P1/2 P2 | 561w (~642 tok)
 Entities: None, GitHub Actions, Registry, Workflow Manager Lets, Git Branch
 Turns: T1 [p.1]: Workflow Manager Lets continue development of Git Branch W... | T2 [p.2]: Lets continue development
+
+### Git Branch Manager 5.md (Git Branch Manager 5.pdf) | 10p | 2 P1/2 P2 | 1,245w (~1,545 tok)
+Entities: GitHub, Implemented, Identify, Windows, Remote, Git, Current HEAD, Latest, Git Branch Manager, Item Verified, Registry, Worktree
+Turns: T1 [p.1]: Last | T2 [p.7]: Lets continue with the next steps
