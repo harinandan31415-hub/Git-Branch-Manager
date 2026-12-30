@@ -20,6 +20,8 @@ jobs:
         os: [ubuntu-latest, windows-latest]
         python-version: ['3.11', '3.12', '3.13']
     steps:
+      - name: Configure Git SHA-256 object format
+        run: git config --global init.defaultObjectFormat sha256
       - name: Check out source
         uses: actions/checkout@v4
       - name: Set up Python
