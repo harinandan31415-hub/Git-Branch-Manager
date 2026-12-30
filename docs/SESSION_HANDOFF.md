@@ -40,7 +40,9 @@ The project is a Windows-first, multi-repository Git/worktree manager with safe 
 
 ## Work completed this session
 
-- User-reported Windows validation of the remote-branch-inspection commit completed: focused tests 10 passed / 5 subtests passed in 33.01s; full suite 109 passed, 1 skipped / 9 subtests passed in 362.58s; compileall succeeded. The single skip is Windows directory-symlink privilege (`WinError 1314`). No Actions run was triggered.
+- Implemented reviewed remote-tracking branch/worktree creation with immutable exact-OID previews, stale-state and destination checks, upstream setup/verification, partial-state reporting and no automatic rollback. Added 12 Git-backed tests; exact-snapshot combined remote suites pass 22 tests / 5 subtests, compileall passes. Windows validation for this new slice remains the next gate.
+
+- User-reported Windows validation of the previous remote-inspection slice completed: focused tests 10 passed / 5 subtests passed in 33.01s; full suite 109 passed, 1 skipped / 9 subtests passed in 362.58s; compileall succeeded. The single skip is Windows directory-symlink privilege (`WinError 1314`). This does not cover the newly added remote-worktree creation feature. No Actions run was triggered.
 
 - Located `Incoming/Git Branch Manager.md` in the private `ChatGPT-File-Transfer` repository and read the complete project brief.
 - Verified staging repository default branch is `main` and reviewed its README/folder workflow.
@@ -62,19 +64,22 @@ The project is a Windows-first, multi-repository Git/worktree manager with safe 
 ## Current state and blockers
 
 - The Git adapter, worktree manager, repository registry, read-only status/planner, guarded single-worktree sync coordinator, selected-item bulk sync, SQLite operation journal, fetch-only path, conservative interrupted-operation recovery and Branch Inventory v1 are committed.
-- Latest implementation checkpoint: 940bedfc095067986d0aadbc7c3a66b38946857c7ee45f52295758c47188dafa. Latest test-only fix: 522d6bf2bd66ee66633a29e51954a2e906e444d1714e56daef6838379d65bc47. No application source changed after that validated test checkpoint.
-- User-reported Windows validation is complete for the current code checkpoint: focused regressions 2/2 passed; full suite 99 passed, 1 environment-limited skip (directory symlink unavailable, WinError 1314), 4 subtests passed; compileall succeeded; source distribution and wheel built successfully.
+- Latest feature source commit: f54ceaa8f9eeb6fda16583fe760ab74614a774cda08b2b1ae837f4a7c83726bc (remote_worktrees.py); API export commit: 37805bb24141d790e0500f216893eb3a50225329d0836964af165874e2ab8b62; final aligned test-file commit: d96b9d3c2ed1ae8c6146360a32cc8161c76e71af17b6d069d4750e0b53e72105. All are on development and use [skip ci].
+- The latest remote-worktree slice has 12 Git-backed tests. In a byte-verified isolated snapshot, the combined remote-inspection + remote-worktree suites report 22 passed, 5 subtests passed in 4.56s; compileall passed. The source and final test blobs match the exact local snapshot. The snapshot uses a minimal package-export shim rather than the full package tree, so this does not constitute full package validation, full-suite validation or Windows validation. The user's prior Windows result of 109 passed / 1 environment-limited skip / 9 subtests applies only to the earlier remote-inspection implementation. The new remote-worktree code still requires Windows validation.
 - At the start of archive reconciliation, development was at f5fd41eb263d36eee87b7dbe321d941094d1d8788f2c7d9846acb61272c21c30 (Undo), which reversed the preceding Chat Update commit 8602b9d874cf94c057fdce130e2d16115c98556725ae81f3391626fb5391c5d6 that temporarily added the nine conversation archive files to the wrong branch. The archive files are absent from development. Documentation-only reconciliation commits a054aff843fdcdf3e03f57560244f65ed2c0869e97ca130f064e40ee4f2fb8d5 and 536a645dc8a7f21d8c3cd2583a814dc8b04cc6d984d8fb981890239753f148f2 followed; no application source was changed.
 - The intended conversation archive is on main, now at bdccde84da83e4d16dd2fd9ad67ee3cc5b44ce575fb9431fc09729325daa12fa. It contains the master index and transcripts 0–7. The latest archive cleanup corrected the unrelated Story World/canon labels, preserved transcript bodies, and removed 32 accidentally uploaded generated files from dist/, .egg-info/, and __pycache__/. A fresh tree inspection confirmed no generated artifacts remain.
 - No open pull requests were found. Actions runs 52704164133 and 52704260829, associated with the accidental archive add/remove pushes, ended in failure. No combined status checks were returned. These results are not hosted test evidence. GitHub Actions usage is exhausted; do not trigger or rerun workflows.
-- Read-only remote advertised-head inspection is implemented at `4e0367e4e330284fa6d40d935ee8478adee762e7a755fcc675e486129ae57f37`: configured-remote validation, non-mutating `ls-remote`, atomic parsing, branch classifications and unique rename hints. Ten focused local Git-backed tests passed in an isolated snapshot. User-reported Windows validation on the full checkout now passes: focused suite 10 passed / 5 subtests passed in 33.01s; full suite 109 passed, 1 skipped (directory-symlink privilege limitation, `WinError 1314`), 9 subtests passed in 362.58s; `compileall -q src tests` succeeded. Reviewed remote worktree creation, branch/worktree lifecycle review records, event processing, desktop UI and installation remain unimplemented.
+- Read-only remote advertised-head inspection is implemented at 4e0367e4e330284fa6d40d935ee8478adee762e7a755fcc675e486129ae57f37 and has user-reported Windows validation (10 focused tests passed; full suite 109 passed / 1 environment-limited skip / 9 subtests; compileall succeeded). The separate RemoteWorktreeCoordinator is implemented in src/git_branch_manager/remote_worktrees.py: it previews an exact cached remote-tracking object ID, revalidates repository/ref/branch/destination, creates a local branch/worktree from that exact commit, sets and verifies upstream, and reports partial state without deleting it. Twelve new Git-backed tests pass in the isolated byte-verified snapshot; Windows/full-suite validation for this new slice is pending. Lifecycle cleanup, event processing, desktop UI and installation remain unimplemented.
 - Git installation details, minimum supported Git version, UI toolkit, batching defaults and remote webhook-relay hosting are not yet validated.
 - The event-driven remote path still needs a secure, reachable relay or verified alternative; a local filesystem watcher alone does not satisfy no-polling remote synchronization.
 - FileSystem MCP remains unavailable and has not been used. Windows end-to-end validation of the eventual desktop application remains outstanding.
 
 ## Validation performed
 
-- User-reported Windows checkout validation (2026-12-30): `pytest -q tests/test_remote_branches.py` — **10 passed, 5 subtests passed in 33.01s**; full `pytest -q` — **109 passed, 1 skipped, 9 subtests passed in 362.58s**; `python -m compileall -q src tests` completed successfully. The only skip was `tests/test_registry.py:114`: Windows could not create the directory symlink due to `WinError 1314`. This is direct Windows evidence from the user's checkout, not a hosted CI result.
+- Latest isolated-snapshot verification (2026-12-30): remote inspection + remote worktree tests **22 passed, 5 subtests passed in 4.56s**; isolated package/test compileall succeeded. Exact GitHub blob SHA parity was confirmed for remote_worktrees.py and tests/test_remote_worktrees.py. The snapshot is not the complete package tree and its package exports use a minimal shim; no full-suite or Windows claim is made for the new feature.
+
+- User-reported Windows checkout validation of the prior remote-inspection implementation (2026-12-30): pytest -q tests/test_remote_branches.py — **10 passed, 5 subtests passed in 33.01s**; full pytest -q — **109 passed, 1 skipped, 9 subtests passed in 362.58s**; python -m compileall -q src tests completed successfully. The only skip was tests/test_registry.py:114: Windows could not create the directory symlink due to WinError 1314. This is direct Windows evidence from the user's checkout, not hosted CI evidence for the new remote-worktree slice.
+- Isolated exact-snapshot validation of the new remote-worktree slice (Python 3.13.5 / Git 2.47.3): pytest -q tests/test_remote_branches.py tests/test_remote_worktrees.py — **22 passed, 5 subtests passed in 4.56s**; python -m compileall -q git_branch_manager tests succeeded. remote_worktrees.py and tests/test_remote_worktrees.py GitHub blobs match the local validated bytes. The full package __init__.py was checked for exports, but the isolated harness used a minimal package shim; full project imports and tests were not run.
 
 - Repository metadata, default branch, root contents, branch list, pull-request search and commit history were inspected through GitHub.
 - The new `development` branch was created from the exact starting `main` SHA and `main` has remained untouched.
@@ -87,9 +92,30 @@ The project is a Windows-first, multi-repository Git/worktree manager with safe 
 
 ## Next action
 
-Windows validation of the read-only remote-inspection slice is complete. The next implementation slice is explicit, reviewed creation of a local branch/worktree from a selected cached remote-tracking ref. The design and implementation must bind the preview to the exact repository, remote, remote branch, cached ref/object ID, local branch name and destination; reject stale or invalid state; revalidate immediately before mutation; create from the exact reviewed commit; set and verify the upstream; and preserve any partial success for inspection instead of deleting it as rollback. Cover stale previews, destination races, branch collisions, tracking setup and non-destructive failures with Git-backed tests. Do not fetch or prune automatically and do not trigger GitHub Actions. After exact-snapshot validation, request the user's Windows focused/full-suite validation.
+The next gate is Windows validation of reviewed remote-tracking branch/worktree creation.
 
-## Resume instruction
+1. In GitHub Desktop, select **Git Branch Manager**, confirm branch **development**, click **Fetch origin**, then **Pull origin**. Confirm the latest commit starts with d96b9d3.
+2. Run the focused creation tests:
+   ```powershell
+   .\.venv\Scripts\python.exe -W error::ResourceWarning -m pytest -q tests/test_remote_worktrees.py
+   ```
+3. Run both remote-branch suites together:
+   ```powershell
+   .\.venv\Scripts\python.exe -W error::ResourceWarning -m pytest -q tests/test_remote_branches.py tests/test_remote_worktrees.py
+   ```
+4. Run the full suite:
+   ```powershell
+   .\.venv\Scripts\python.exe -W error::ResourceWarning -m pytest -q
+   ```
+5. Run compilation:
+   ```powershell
+   .\.venv\Scripts\python.exe -m compileall -q src tests
+   ```
+6. Record exact outputs. The previous 109-pass Windows run validates only the remote-inspection slice, not this new creation code. Do not trigger GitHub Actions.
+
+The feature uses only the cached remote-tracking ref shown in the preview; it does not fetch or prune. The user should fetch explicitly when fresh remote state is required. No deletion or automatic cleanup is permitted.## Resume instruction
+
+On next resume, use GitHub as the source of truth; confirm development HEAD, main archive HEAD, PRs and CI state. The new remote-worktree slice is awaiting user-reported Windows validation; follow the commands in Next action. Do not run GitHub Actions or use FileSystem MCP.
 
 Read `AI_CONTEXT.md`, `docs/ACTIVE_GOAL.md` and this file. Verify live branch/HEAD/PR/CI state before continuing; then perform the next action above. Keep all work on `development`.
 
@@ -330,3 +356,15 @@ Do not trigger GitHub Actions while usage is exhausted. Do not use FileSystem MC
 
 
 - Live repository-state reconciliation — 2026-12-30: development HEAD is f5fd41eb263d36eee87b7dbe321d941094d1d8788f2c7d9846acb61272c21c30; main archive HEAD is bdccde84da83e4d16dd2fd9ad67ee3cc5b44ce575fb9431fc09729325daa12fa. The accidental archive add/remove on development left no archive files there. The main archive now contains the clean index and transcripts 0–7, with 32 generated files removed. User-reported Windows tests remain 99 passed, 1 skipped, 4 subtests passed; Actions are not to be rerun while usage is exhausted.
+
+
+## Latest session update — 2026-12-30 (reviewed remote worktree creation)
+
+- Verified live development before implementation at a01fd7924a7f26780397529800686b31b31cb2bfc67e3d273abe5764a5b3c618; main remained at bdccde84da83e4d16dd2fd9ad67ee3cc5b44ce575fb9431fc09729325daa12fa. Re-enumerated the nine archive files and read the master index plus Git Branch Manager 0.md.
+- User-reported Windows validation for the prior remote-inspection feature: focused tests 10 passed / 5 subtests passed in 33.01s; full suite 109 passed, 1 skipped / 9 subtests passed in 362.58s; compileall passed. Skip: Windows directory symlink privilege (WinError 1314).
+- Implemented RemoteWorktreeCoordinator in src/git_branch_manager/remote_worktrees.py. Source commit: f54ceaa8f9eeb6fda16583fe760ab74614a774cda08b2b1ae837f4a7c83726bc; API exports commit: 37805bb24141d790e0500f216893eb3a50225329d0836964af165874e2ab8b62; final aligned focused test commit: d96b9d3c2ed1ae8c6146360a32cc8161c76e71af17b6d069d4750e0b53e72105.
+- The API binds an immutable preview to repository, configured remote, remote branch, cached tracking ref/OID, local branch and destination. Execution revalidates before mutation, creates from the exact OID, sets and verifies upstream and worktree identity, and reports any partial branch/worktree state without deleting it. It never fetches/prunes; use GitHub Desktop Fetch origin before preview when freshness matters.
+- Added 12 Git-backed tests. Exact-snapshot local result: remote-inspection + remote-worktree suites **22 passed, 5 subtests passed in 4.56s**; compileall passed. Source/test blobs were matched against local validated bytes. Full package import/full suite and Windows validation for this feature remain outstanding.
+- Final feature test blob matches local validated snapshot: 46bf4021331912c33979b4f78ad65f252c633cf1274bd4ee79d39f1ae5dac65b; source blob: aef730b828c1a93005c9189c6b618b20513b9d17810b66d0a07ce9cf2c924bf8.
+- Latest feature test commit is d96b9d3c2ed1ae8c6146360a32cc8161c76e71af17b6d069d4750e0b53e72105. No open PRs. No Actions runs or combined statuses were returned; no Actions workflow was triggered. FileSystem MCP was not used.
+- Next: pull development in GitHub Desktop and run tests/test_remote_worktrees.py, both remote-branch suites, the full suite and compileall on Windows. Record exact results before proceeding. Keep the overall goal ACTIVE.
