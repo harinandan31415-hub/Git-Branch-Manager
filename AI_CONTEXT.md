@@ -71,6 +71,14 @@ Do not select libraries or infrastructure solely because they appear in an earli
 - Distinguish user-authored requests/decisions from assistant-generated proposals in the transcripts. An assistant suggestion is not a user requirement unless the user accepted it or it was subsequently captured in current project documentation/code.
 - Keep `main` read-only as the archive branch. Never merge it into `development` just to read historical material and never make project implementation/context commits on `main`.
 
+## Tool and validation availability
+
+- **GitHub Actions usage is exhausted.** Do not trigger, rerun or deliberately queue hosted workflows until the user explicitly says usage is available again. Keep workflow configuration intact, use `[skip ci]` on commits while restricted, and report hosted CI as unavailable/unverified.
+- **FileSystem MCP is a custom MCP still in development and is not ready to use. Do not call it or rely on it** for repository access, local editing, checkout inspection or test execution unless the user later explicitly confirms it is ready.
+- Use connected GitHub capabilities for live repository inspection and permitted updates. Use a separate supported execution route for local tests/builds, tied to an exact checkout or byte-verified source snapshot.
+- If no reliable local execution route is available, do not claim tests, compilation, packaging or Windows checks passed. Keep related criteria open and defer code changes that cannot be meaningfully validated; documentation-only updates and read-only code review may continue.
+- An empty Actions/status result is not a passing CI run.
+
 ## Working style
 
 “FAST” means choosing the next highest-value, dependency-aware task, reducing unnecessary rework and parallelizing independent work. It never means skipping tests, security checks, safeguards, review, documentation or recovery design. Prefer a tested vertical slice over a large unvalidated implementation.
