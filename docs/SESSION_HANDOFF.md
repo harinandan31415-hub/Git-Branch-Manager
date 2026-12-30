@@ -429,3 +429,34 @@ Continue the branch/worktree lifecycle milestone with a strictly read-only revie
 6. Run focused and full Windows validation before considering the slice complete.
 
 Do not add cleanup, pruning, branch deletion or filesystem deletion APIs. Keep the overall application goal ACTIVE; bulk sync, event-driven local/remote detection, desktop UI, Windows integration and full release readiness remain incomplete.
+
+## Latest session update — 2026-12-30 (read-only lifecycle review preparation)
+
+### Verified GitHub state at session start
+
+- Repository: `harinandan31415-hub/Git-Branch-Manager`; active branch: `development`.
+- Live `development` HEAD at session start: `45b01237377280ff5dc4d28fa29b1d16aa3013ca6554b188c33d3082af3beea8`, a documentation-only checkpoint recording the completed Windows validation and next lifecycle slice.
+- `main` archive HEAD at session start: `46bf6a6229d3171943f8e913aea9b216ad2886558502ed16f5db823dfceb4586`; no writes were made to `main`.
+- Re-enumerated `main/Our Chats on this project/`: 10 files are present — the master index and `Git Branch Manager 0.md` through `Git Branch Manager 8.md`. Read the index as navigation and chat 0 as the original requirements/design reference. The index title/metadata refers to a different story-world index, so do not treat its unrelated canon labels as project requirements.
+- No pull requests were returned. The exact starting HEAD had no combined commit statuses and no push-event workflow runs. These empty results are not CI evidence.
+- GitHub Actions remains unavailable by project instruction; no workflow was triggered. FileSystem MCP remains prohibited and unused.
+
+### Read-only source review and design
+
+- Inspected `WorktreeInfo`, `BranchInventory`, `LocalBranchInfo`, `WorktreeManager.list()`, `WorktreeManager.inventory_branches()`, `RemoteBranchInspection`, `GitRunner`, package exports, and the existing branch/worktree tests.
+- The source inventory already preserves each worktree's exact `Path`, HEAD object ID, branch/detached/bare state, lock reason and prunable reason. Local branch records preserve full refs, commit IDs, upstreams and registered worktree paths.
+- The next feature should be a separate typed review projection over one inventory snapshot. Worktree warnings and unattached-branch information must remain separate. A branch still associated with a registered path must not become attachable just because that path is missing or prunable.
+- Added the detailed implementation contract to `docs/ARCHITECTURE.md` in a documentation-only commit. It specifies immutable result records, prunable/missing/detached/locked findings, exact reason/path preservation, permission-error handling, deterministic ordering and no-mutation test requirements.
+- No production code or tests were changed in this session.
+
+### Validation boundary and blocker
+
+- No tests, compile, package build or Windows validation were run in this session because no supported exact-checkout execution route is available here. The prior documented container clone attempt failed because the environment could not resolve `github.com`; FileSystem MCP must not be used, and GitHub Actions must not be triggered while the usage limit is exhausted.
+- The last user-reported full Windows suite remains the validation for the preceding remote-worktree creation slice: 121 passed, 1 environment-limited symlink skip, 9 subtests passed; `compileall -q src tests` succeeded. It does not validate the not-yet-implemented lifecycle review projection.
+
+### Next action
+
+1. Obtain a supported, exact `development` checkout/test route without FileSystem MCP or hosted Actions.
+2. Implement the documented read-only lifecycle review projection and Git-backed tests on `development` only.
+3. Run focused lifecycle tests, the full Windows suite and compileall against the exact resulting commit. Keep the overall goal ACTIVE and do not add cleanup, prune, deletion, unlock or implicit attach operations.
+
