@@ -863,3 +863,50 @@ Pay particular attention to the branch-mismatch test, the journal-finalization a
 4. Implement secure, authenticated remote notification delivery, durable deduplication/retry and targeted reconciliation without polling.
 5. Build a desktop dashboard over the stable service APIs, then PowerShell install/startup/upgrade/uninstall.
 6. Run full Windows end-to-end validation, package/release checks and update documentation. Do not mark the project complete until every Definition of Done item has evidence.
+
+## Superseding Windows validation — structured recovery reporting (2026-12-30)
+
+### Live checkpoint
+
+- Repository: `harinandan31415-hub/Git-Branch-Manager`.
+- Work branch: `development`.
+- Exact live branch tip during validation recording: `6219a390b5aa8fffd69a450a9883fd48f193e3d1a3a7c676d62713f45953d265` — `docs: record recovery reporting implementation and validation gate [skip ci]`.
+- Latest source/test changes are through `b8190b11c367bd9976f5011e6814b2bb0175d23854ac103e92b28d7b0f1f7b1d`; branch tip `6219a39` is documentation-only and updates `docs/ACTIVE_GOAL.md` and `docs/SESSION_HANDOFF.md`. The user ran tests after the instruction to pull that branch tip.
+- `main` remains the read-only archive branch at `1ffa5fc8ba3ebe2c2308669d7f6d17d4760ba8c0027f5d6460687dd66fcf89b4`. No implementation commits were made there.
+- Open pull requests: **0**.
+- Exact commit `6219a39`: **0 push workflow runs and 0 combined status checks**. Hosted CI is unverified, not passing. GitHub Actions usage remains exhausted; no workflow was triggered. FileSystem MCP remains prohibited and unused.
+
+### User-reported Windows validation
+
+The user's PowerShell output from `D:\Harinandan\Projects\Git-Branch-Manager`:
+
+- `.\.venv\Scripts\python.exe -W error::ResourceWarning -m pytest -q tests/test_bulk_sync.py` — **24 passed in 3.28s**.
+- `.\.venv\Scripts\python.exe -W error::ResourceWarning -m pytest -q` — **141 passed, 1 skipped, 9 subtests passed in 483.99s (8:03)**.
+- `.\.venv\Scripts\python.exe -m compileall -q src tests` — completed successfully; PowerShell returned to the prompt without an error.
+- The only skipped test remains `tests/test_registry.py:114`: Windows denied directory-symlink creation with `WinError 1314`.
+- This run validates structured recovery reporting in `b8190b1` and the full code/test state present at `6219a39`, including five recovery outcomes, branch and registration identity checks, backward-compatible `recover_interrupted()`, and journal finalization/readback ambiguity regression cases. Hosted Actions were not part of this validation.
+
+### Completion status and decisions
+
+- Structured interrupted-operation recovery reporting: **implemented and Windows-validated**.
+- Commit-bound and repository-registration-bound approvals: **Windows-validated** at previously recorded checkpoints.
+- Recovery registration identity: **Windows-validated**.
+- Overall project and Safe Bulk Operations goal remain **ACTIVE**. Do not mark bulk operations complete yet; full selected/all-eligible orchestration and consistent per-branch outcome reporting remain outstanding.
+- No source code changed in the latest validation turn; this update records user-run tests and the next objective.
+
+### Next implementation — finish bulk operations efficiently
+
+Build on the existing abstractions; do not build a duplicate synchronization engine.
+
+1. Explicit all-eligible fetch: process registered worktrees with configured/resolvable upstreams, including dirty worktrees because fetch-only changes remote-tracking refs rather than checked-out files. Report detached, missing-upstream, unregistered, locked, prunable and otherwise unsafe items as skipped with reasons.
+2. Explicit all-eligible safe sync: run only preview-approved `PUSH` and verified `FAST_FORWARD` items. Keep `PAUSE`, `REVIEW`, `SKIP`, dirty and divergent worktrees untouched and explain every skip.
+3. A deterministic report for every branch: skipped, attempted, succeeded, failed, needs-review and not-started/cancelled. Persist per-item operation outcomes and preview identities in SQLite.
+4. Preserve selected-item API compatibility, exact repository/branch/commit approval binding, branch locks, normal non-force push, `--ff-only`, cancellation between worktrees and failure isolation.
+5. Add Git-backed mixed-batch tests for multiple repositories/branches, missing upstream, dirty fetch-only, stale previews, divergence, failures, cancellation and journal consistency.
+6. Run focused tests, full suite and compilation. Obtain user-run Windows validation before marking this milestone complete.
+
+After full bulk operations: local filesystem/Git event detection; secure authenticated remote notifications with durable queue/deduplication/retry and targeted reconciliation without polling; configurable synchronization policy; desktop dashboard; PowerShell Windows integration; complete end-to-end/security/release verification.
+
+### New chat continuation
+
+Resume from the repository's live `development` branch and read `AI_CONTEXT.md`, `docs/ACTIVE_GOAL.md` and `docs/SESSION_HANDOFF.md`. The next action is the all-eligible bulk-operation design and implementation above. Keep `main` read-only and hosted Actions disabled until the user confirms availability.
