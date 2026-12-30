@@ -342,3 +342,72 @@ A worktree may have more than one finding (for example, it may be both prunable 
 Cover a normal worktree (no warning), a missing registered path, a non-directory registered path, a prunable worktree with its exact Git reason, a detached worktree with its HEAD preserved, a locked worktree with its lock reason, and an unattached local branch with its full ref/commit/upstream retained. Include a case where a branch is still registered to a missing/prunable worktree and prove it is not emitted as attachable.
 
 For every review test, snapshot and compare refs, HEAD, `git worktree list --porcelain`, index entries and relevant working-tree files before and after. Spy on the Git boundary to prove the review does not fetch, contact a remote, prune, add/remove/unlock worktrees, or create/delete branches. Add a permission-denied path test proving that access failure is not mislabeled as absence.
+
+
+## Unified repository diagnostics and health projection — implementation contract
+
+### Status and intent
+
+**Design contract recorded on 2026-12-30; implementation and validation pending.** The next core-engine slice should unify the information already produced by repository status, cached branch inventory, worktree lifecycle review and (only when explicitly requested) live remote-branch inspection. It must be a typed projection over existing observations, not a second repository/worktree model or a new synchronization engine.
+
+The default diagnostics view is local, read-only and offline. It must not fetch, push, pull, run `ls-remote`, prune, create/remove worktrees, change refs, edit files or start background polling. Live remote inspection remains a separate explicit action whose success or failure may be attached to a later report.
+
+### Source snapshots and query reuse
+
+- Use the existing `RepositoryRegistry`, `WorktreeManager`, `BranchInventory`, `RepositoryStatusService`, `WorktreeStatus` and `review_branch_inventory()` types as the source facts.
+- Build one `BranchInventory` per registered repository for a diagnostics collection. Reuse its exact worktree records, local branch metadata, cached remote-tracking refs, symbolic remote HEADs and configured-remote information when composing both status and lifecycle findings. Do not call `inventory_branches()` or `worktree list` a second time merely to build another panel.
+- Refactor status collection to accept/reuse that completed inventory (or an equivalent immutable snapshot) rather than independently rediscovering the worktree list. Per-worktree Git status and commit-relationship queries are still needed, but must be bounded to the exact records in the snapshot.
+- Preserve registration-level failures as repository diagnostics. A repository path that no longer resolves must be represented as unavailable/review-required, not silently omitted.
+- Keep cached inventory and live state distinct. A cached upstream comparison is not proof of current GitHub state. The report must show the observation source and must not imply freshness beyond the last explicit fetch/inspection.
+
+### Typed public report model
+
+Implement a small, immutable, exported API in `diagnostics.py` (names may be refined consistently before implementation):
+
+- `DiagnosticSeverity`: `INFO`, `WARNING`, `ERROR`.
+- `DiagnosticCode`: stable machine-readable codes for repository inspection failure; worktree status failure; missing/non-directory/prunable/locked/detached worktree; dirty worktree; upstream not configured; configured remote missing; cached upstream tracking ref missing/unavailable; local-ahead; upstream-ahead with verified fast-forward; diverged history; behind without verified fast-forward; and local branch with no worktree.
+- `RepositoryHealth`: `HEALTHY`, `NEEDS_ATTENTION`, `BLOCKED`, `UNAVAILABLE`. Define aggregation precedence explicitly: an unavailable repository is unavailable; an inspection/error condition is blocked; review/warning findings require attention; otherwise it is healthy. Informational-only states (for example, local commits ahead) must not be described as failures.
+- `RepositoryDiagnostic`: carry the stable code and severity, a concise human-readable explanation, a safe suggested next step, repository ID/name/path, and optional exact worktree path, branch, full branch/upstream ref, remote name, HEAD object ID and cached upstream object ID. Preserve the original Git-provided lock/prunable reason and original `Path` values. Do not make the next-step field an executable command or implied authorization.
+- `RepositoryDiagnosticReport`: preserve the repository identity, aggregate health, deterministically ordered diagnostics, and severity/code counts. Provide a clear healthy/clean state even when there are no findings. Retain or link to the underlying status and lifecycle observations so UI consumers do not need to reconstruct them from message text.
+
+The report must retain enough structured context to distinguish repository-level failure from a single worktree's failure. Diagnostic codes, severity, health and suggested next steps are selected from typed source facts, never by parsing `SyncPlanItem.reason` or other presentation text.
+
+### Upstream availability must be classified precisely
+
+The current status path treats a failed `@{upstream}` resolution as `upstream=None`. The diagnostics slice must distinguish at least these cases from cached/configured metadata:
+
+1. **No upstream configured** — the local branch has no configured upstream ref.
+2. **Configured remote is missing** — the local branch points at a remote-tracking ref, but that remote name is no longer present in the repository's configured remotes.
+3. **Cached tracking ref is missing** — the remote is configured, but its exact upstream tracking ref is absent from the local cached inventory. This indicates that an explicit fetch/review may be needed; diagnostics must not fetch automatically.
+4. **Upstream commit unavailable or invalid** — configuration/ref metadata exists but Git cannot resolve a valid commit or relationship. Preserve the concrete inspection error and classify it separately from an unconfigured upstream.
+5. **Upstream available** — preserve its full ref, display name and exact commit ID; compute ahead/behind from immutable local/upstream object IDs as the current status service does.
+
+Use the full configured upstream ref and the configured-remote/cached-ref inventory to classify these conditions. Do not infer that a remote is missing from a single failed `rev-parse` command, and do not fabricate a tracking ref. Preserve compatibility of existing public status fields where practical; any new fields should be typed and documented.
+
+### Diagnostic mapping rules
+
+- Clean and in-sync is healthy.
+- Dirty worktree means automatic synchronization is paused to preserve user changes. Report it as attention/review, not as permission to stage, commit, stash or discard.
+- Local-only commits are informational and may be previewed for a normal non-force push; a diagnostic never initiates that push.
+- An upstream-only relation is informational only when ancestry was explicitly verified safe for fast-forward. Otherwise it requires review.
+- Ahead and behind both greater than zero means **diverged history** and requires manual reconciliation. Do not label it an actual merge conflict: no merge has been attempted and no conflict state has been established.
+- Map existing lifecycle findings without losing their typed kind or source reason. A missing path and a path that is not a directory are different findings; permission and other I/O errors remain explicit inspection errors, never false missing-path reports.
+- Locked and prunable worktrees require review and are never automatically unlocked, pruned, removed or deleted.
+- Detached and bare worktrees remain visible, with correct non-branch semantics.
+- An unattached local branch is informational. It is not a recommendation to create a worktree automatically.
+- Repository/worktree query errors are surfaced as errors with bounded, actionable details. Never convert a failed or incomplete query into an empty healthy report.
+
+### Explicit live remote findings
+
+A successful `RemoteBranchInspector.inspect(remote_name)` result may be projected into remote-specific diagnostic records only when the caller explicitly requests that inspection and supplies its completed result. A `RemoteBranchInspectionError` is a transport/authentication/inspection error, not evidence that branches disappeared. Successful classifications for new, updated and no-longer-advertised branches are review-only; possible rename remains a hypothesis, not a confirmed rename. This projection must not trigger a second remote query or mutate cached refs.
+
+### Determinism, safety and validation
+
+- Stable ordering: repository name/path, worktree path, diagnostic code and branch/ref with deterministic case-folded plus original-spelling tie-breakers.
+- One source fact should not create duplicate indistinguishable diagnostics when status and lifecycle projections overlap. Keep distinct facts (for example, a dirty worktree and a lock) as separate codes.
+- A healthy repository with no findings must produce a deterministic healthy report. Severity and health counts must reconcile exactly with the records.
+- Add mixed Git-backed tests using temporary repositories and bare remotes for healthy, dirty, local-ahead, verified-fast-forward, divergent, no-upstream, remote-removed-from-config, configured-remote-with-missing-tracking-ref and invalid/unresolvable-upstream states. Also cover missing repository registration, missing/non-directory paths, locked, detached, prunable, unattached branches, and an inaccessible path.
+- Test multiple repositories in one report, deterministic ordering, stable identifiers, preserved object IDs and original path/reason fields, and no false merge-conflict classification.
+- Spy on the Git boundary and compare refs, HEADs, index entries, worktree registrations and relevant files before/after. Prove default diagnostics performs no fetch, push, pull, prune or `ls-remote`, and uses one branch/worktree inventory snapshot per repository.
+- Test optional live remote findings separately, including a failed inspection versus a successful empty advertisement. Do not include live inspection in the default collection path.
+- Run focused diagnostics/status/lifecycle tests, the full suite, compile checks and the relevant Windows validation before marking this milestone complete. CI results must be tied to the exact tested source SHA. Until then, keep this milestone unchecked and the overall goal ACTIVE.

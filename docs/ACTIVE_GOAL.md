@@ -154,3 +154,11 @@ Keep the overall goal ACTIVE. Preserve main as the read-only archive branch and 
 - Runner allocation is demonstrably working, but the run does not establish that the Actions usage allowance is restored. No workflow was triggered in this resume. Keep the recorded no-trigger restriction until the user explicitly confirms the allowance is available.
 - The GitHub archive index and new transcript `Git Branch Manager 12.md` were re-enumerated on `main`; the transcript confirms the same bulk-orchestration objective and the incomplete checkout attempt. `main` remains read-only.
 - No source or test files changed. Safe Bulk Operations remains ACTIVE and unchecked. Do not publish code changes until an exact runnable validation route is restored.
+
+
+## Progress note — Useful status and diagnostics design — 2026-12-30
+
+- Reviewed the existing status service/planner, cached branch inventory, lifecycle review, remote-branch inspection, exports and related Git-backed tests at development source checkpoint `58b50ba4805c034e832bf5a47fed10ca10a043e1b2e7e0d619faef5a19ce91e1`.
+- Identified the main diagnostic gap: status, lifecycle and remote-branch findings currently live in separate projections; a failed upstream resolution can also collapse into the same `upstream=None` state as an unconfigured branch.
+- Recorded an implementation contract in `docs/ARCHITECTURE.md` for a unified immutable diagnostics report, precise upstream availability classification, reuse of one inventory snapshot, explicit-only live remote findings, deterministic health/severity mapping and mixed Git-backed safety tests.
+- This is a documentation/design-only checkpoint. No application source or tests changed, and no diagnostics tests were run. The **Useful status and diagnostics** Definition of Done item remains unchecked; the overall goal remains ACTIVE.

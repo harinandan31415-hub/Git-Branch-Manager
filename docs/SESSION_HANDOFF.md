@@ -1057,3 +1057,32 @@ Restore a reliable exact-source test route: either an approved working local che
 
 ### Next action
 Move to Useful status and diagnostics. Review status.py, lifecycle_review.py, remote-branch inspection and worktree inventory together. Design a shared typed diagnostic/report projection for healthy and unhealthy repository/worktree states, preserving read-only status and cached-ref semantics. Add mixed Git-backed tests and validate before marking that milestone complete.
+
+
+## Resume checkpoint — Useful status and diagnostics design — 2026-12-30
+
+### Verified repository state
+- Repository: `harinandan31415-hub/Git-Branch-Manager`.
+- Implementation branch: `development`; HEAD before this documentation checkpoint: `bcba496d7dab2ac5f48b9131faa33f2ab68026414194e5586b02dd6e33d174f2`.
+- Last source/test checkpoint: `58b50ba4805c034e832bf5a47fed10ca10a043e1b2e7e0d619faef5a19ce91e1`. Comparing it with the current pre-update development HEAD showed only three documentation files changed (`AI_CONTEXT.md`, `docs/ACTIVE_GOAL.md`, `docs/SESSION_HANDOFF.md)); no source or tests changed after the validated source/test checkpoint.
+- `main` remains the read-only archive branch at `b966e1ee58947f6ed7b882506c72b153b0e45ba4b3da2bf0d66c3d562e573743`. The archive directory was re-enumerated and contains the master index and transcripts `Git Branch Manager 0.md` through `Git Branch Manager 13.md`. The master index and original transcript 0 were consulted; transcript 13 confirms the most recent bulk-validation authorization and the diagnostics next milestone.
+- No product PR is open. Temporary validation PR #1 is closed and unmerged, with head branch `ci/bulk-orchestration-validation`. No changes were made to that branch.
+- The current development HEAD had no push-event Actions runs. Do not interpret an empty run list as a pass.
+
+### Previous milestone validation (not diagnostics validation)
+- Bulk orchestration was validated by Tests workflow run #18, ID `52756271730`, at exact PR head `3429281dcf4c70b01c77181afa8e6fc34161d1e75b3a64728e8dbf3ef348f552`. All six Ubuntu/Windows and Python 3.11/3.12/3.13 jobs completed successfully; each ran the test step. The tested source, tests and workflow blobs were recorded as identical to development source/test checkpoint `58b50ba4805c034e832bf5a47fed10ca10a043e1b2e7e0d619faef5a19ce91e1`. This evidence validates the prior bulk slice only, not the diagnostics design or any future diagnostics code.
+
+### Source review and design decisions
+- Reviewed `status.py`, `worktrees.py`, `lifecycle_review.py`, `remote_branches.py`, `__init__.py`, status/lifecycle/remote-branch tests and the architecture contract.
+- The existing modules already contain reusable read-only facts: exact HEAD/upstream commit IDs and ahead/behind, typed worktree state, cached local/remote branches, lifecycle findings and separate live advertised-branch comparison.
+- A notable gap is that `RepositoryStatusService` currently treats failed `@{upstream}` resolution as `upstream=None`; the next implementation must distinguish no upstream configuration, configured remote missing, configured remote with missing cached tracking ref, and a genuine upstream-resolution error using typed configured-ref and inventory facts.
+- The architecture contract now specifies one `BranchInventory` per registered repository, report types with stable diagnostic codes/severity/health, deterministic aggregation, lifecycle mapping, and explicitly invoked remote inspection as a separate input. Diverged history must not be mislabeled as an actual merge conflict. Default diagnostics must not fetch, query live remotes or mutate refs/worktrees/files.
+- Overall goal remains ACTIVE. The **Useful status and diagnostics** milestone remains unchecked pending implementation and validation.
+
+### Validation/tool boundary
+- This checkpoint is documentation-only. No source or test changes, test executions, compile checks, package builds or new Actions runs were performed.
+- The earlier hosted Actions authorization was used for the bulk validation cycle. Obtain fresh authorization before triggering another hosted Actions cycle for diagnostics. Do not treat the prior run #18 as diagnostics evidence.
+- FileSystem MCP remains prohibited and unused. The previous container limitation (no reliable exact checkout/source snapshot) remains a reason not to publish unvalidated source changes. Continue with design/review or documentation until a supported exact-source validation route is available.
+
+### Next action
+Implement the documented diagnostics slice on `development`: reuse a single inventory snapshot per registered repository; extend typed upstream metadata to distinguish configuration/remote/tracking-ref states; add immutable diagnostic codes, severity and health aggregation; map existing status/lifecycle findings without parsing presentation text; allow live remote findings only from a separately completed explicit inspection. Add deterministic mixed-repository Git-backed tests proving no mutation and no implicit fetch/`ls-remote`. Then run focused tests, the full suite, compile checks and Windows validation under a newly authorized validation cycle. Preserve `main` unchanged.
