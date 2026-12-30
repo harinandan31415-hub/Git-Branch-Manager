@@ -82,7 +82,7 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 
 - Repository: **harinandan31415-hub/Git-Branch-Manager**
 - Active working branch: **development**; preserve **main** as the read-only conversation-archive branch.
-- Live `development` HEAD at this checkpoint: **522d6bf2bd66ee66633a29e51954a2e906e444d1714e56daef6838379d65bc47**.
+- Latest validated code/test checkpoint before the documentation-only context updates: **522d6bf2bd66ee66633a29e51954a2e906e444d1714e56daef6838379d65bc47**. The two context updates then advanced `development` through `de06accf72d4c36c1235f1c5f5df1eb0ca75a939ef74dc8d466ecd451432798e` and `2bc9207e5155b4ed7c1b6485aefe100c5774d49a70b0c49f0c92a5a251a4eaf8`.
 - Latest code checkpoint remains **940bedfc095067986d0aadbc7c3a66b38946857c7ee45f52295758c47188dafa**; commits since that checkpoint are documentation-only and test-only. The latest two test commits correct Windows path-alias comparisons in `tests/test_status.py` and `tests/test_sync.py`; no application source code changed.
 - Latest fix commit: **522d6bf2bd66ee66633a29e51954a2e906e444d1714e56daef6838379d65bc47**. The net diff from the prior HEAD contains only two test-file changes.
 - Windows regression verification reported by the user after updating to the fix: the two previously failing tests passed (**2 passed in 7.01s**). The complete suite then passed (**99 passed, 1 skipped, 4 subtests passed in 147.44s**). The one skipped test requires directory-symlink privileges unavailable to the Windows account (`WinError 1314`); it is an environment limitation, not a failing assertion.
@@ -90,7 +90,7 @@ Build a reliable Windows desktop application that manages multiple GitHub reposi
 - Package build completed successfully, producing `git_branch_manager-0.1.0.tar.gz` and `git_branch_manager-0.1.0-py3-none-any.whl`. These results were obtained before the subsequent test-only edits; no application source changed afterward.
 - A diagnostic reproduction confirmed that Git returned a Windows 8.3 short path while the test constructed a long username path. `Path.resolve()` and `os.path.samefile()` identified the same filesystem object. The locked worktree was already correctly classified `REVIEW`; the dirty worktree was already present in the fetch-only preview. Both failures were false-negative test path comparisons, not production sync defects.
 - Current read-only remote advertised-branch inspection contract is documented in `docs/ARCHITECTURE.md`: configured remote name only; `git ls-remote --heads` via `GitRunner`; distinguish successful empty advertisement from errors; classify unchanged/new/updated/no-longer-advertised branches; unique same-tip rename hints only; no fetch, prune, ref mutation, local retargeting or deletion.
-- `main` remains the read-only conversation archive. No pull requests are open. The current HEAD has no combined status checks and no push-event workflow runs; these empty results are not CI passes. GitHub Actions remains disabled per the user's usage restriction.
+- `main` remains the read-only conversation archive at **9045fb8d32a354fce05062f94506f6dad49de6af7a22d1aeec3c7c6d9596b089**. No pull requests are open. The current HEAD has no combined status checks and no push-event workflow runs; these empty results are not CI passes. GitHub Actions remains disabled per the user's usage restriction.
 - FileSystem MCP remains unavailable by explicit project instruction and has not been used.
 
 ## Next Action
