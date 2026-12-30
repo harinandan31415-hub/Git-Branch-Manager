@@ -273,7 +273,7 @@ The lifecycle review is a separate, non-mutating projection over one completed `
 Use immutable, typed result records (proposed names):
 
 - `WorktreeReviewRecord`: retains the original `WorktreeInfo` value intact and carries one or more typed findings. This preserves the exact registered path, HEAD object ID, short branch name, detached/bare/locked/prunable flags, and Git-supplied reason strings.
-- `WorktreeReviewFinding`: carries a finding kind and a reason. Required kinds are `PRUNABLE`, `MISSING_PATH`, `DETACHED` and `LOCKED`. Preserve `prunable_reason` and `locked_reason` byte-for-byte as returned by Git; use a clearly application-authored explanation only for a missing path.
+- `WorktreeReviewFinding`: carries a finding kind and a reason. Kinds are `PRUNABLE`, `MISSING_PATH`, `PATH_NOT_DIRECTORY`, `DETACHED` and `LOCKED`. Preserve `prunable_reason` and `locked_reason` byte-for-byte as returned by Git; use application-authored explanations only for filesystem findings.
 - `AttachableBranchCandidate`: retains the complete `LocalBranchInfo` value, including its full `refs/heads/...` ref, commit object ID, upstream and empty `worktree_paths`. It is informational only.
 - `WorktreeLifecycleReview`: exposes separate, deterministically ordered tuples for worktree warnings and attachable local-branch candidates. Do not combine warnings and informational candidates into one undifferentiated list.
 
@@ -282,7 +282,7 @@ A worktree may have more than one finding (for example, it may be both prunable 
 ### Classification rules
 
 - Add `PRUNABLE` when `WorktreeInfo.prunable_reason` is present, preserving the exact Git-provided reason.
-- Inspect the registered path using filesystem metadata only. A confirmed `FileNotFoundError` means `MISSING_PATH`. Do not turn `PermissionError` or another unexpected I/O failure into a missing-path classification; surface a distinct inspection error or fail the review explicitly.
+- Inspect the registered path using filesystem metadata only. A confirmed `FileNotFoundError` means `MISSING_PATH`. A path that exists but is not a directory, or a `NotADirectoryError` from a path component, means `PATH_NOT_DIRECTORY`. Do not turn `PermissionError` or another unexpected I/O failure into a missing-path classification; surface a distinct inspection error or fail the review explicitly.
 - Add `DETACHED` when the worktree is detached, preserving its HEAD object ID and path.
 - Add `LOCKED` when Git reports a lock, preserving the exact lock reason. A lock may be intentional and is not authorization to unlock or remove anything.
 - Keep bare worktrees visible in the source inventory and do not present them as attachable branch worktrees.
@@ -299,6 +299,6 @@ A worktree may have more than one finding (for example, it may be both prunable 
 
 ### Required Git-backed tests
 
-Cover a normal worktree (no warning), a missing registered path, a prunable worktree with its exact Git reason, a detached worktree with its HEAD preserved, a locked worktree with its lock reason, and an unattached local branch with its full ref/commit/upstream retained. Include a case where a branch is still registered to a missing/prunable worktree and prove it is not emitted as attachable.
+Cover a normal worktree (no warning), a missing registered path, a non-directory registered path, a prunable worktree with its exact Git reason, a detached worktree with its HEAD preserved, a locked worktree with its lock reason, and an unattached local branch with its full ref/commit/upstream retained. Include a case where a branch is still registered to a missing/prunable worktree and prove it is not emitted as attachable.
 
 For every review test, snapshot and compare refs, HEAD, `git worktree list --porcelain`, index entries and relevant working-tree files before and after. Spy on the Git boundary to prove the review does not fetch, contact a remote, prune, add/remove/unlock worktrees, or create/delete branches. Add a permission-denied path test proving that access failure is not mislabeled as absence.
